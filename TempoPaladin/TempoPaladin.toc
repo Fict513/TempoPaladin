@@ -1,0 +1,22 @@
+## Interface: 16001
+## Title: TempoPaladin
+## Notes: Adaptive Paladin PvE leveling for WoW Forever. Manual HUD, training, strategies and fight reports. Open with /tpal.
+## Version: 2.0.0
+## SavedVariablesPerCharacter: TempoPaladinDB
+
+Locale.lua
+Spells.lua
+Profiles.lua
+Settings.lua
+Priority.lua
+HealCatalog.lua
+Tracking.lua
+Paladin.lua
+Companion.lua
+Display.lua
+Reports.lua
+Minimap.lua
+Widgets.lua
+Panel.lua
+Quick.lua
+Main.lua

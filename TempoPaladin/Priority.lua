@@ -1,0 +1,244 @@
+local _,ns=...
+
+-- The client adapter supplies plain, readable data only. Every cast cue
+-- needs a learned rank, a live icon and affirmative readiness and range.
+local function available(s,k)
+    return k and s.known[k] and s.ready[k]==true
+end
+
+-- Strategies tune the same chooser. User-selected floors, manual counts,
+-- explicit seals, Hold and survival switches remain authoritative.
+local policies={
+    balanced={finish=.08,swings=.85,long=13,heal=1,area=3.5,rest=.25},
+    speed={finish=.04,swings=.45,long=17,heal=.65,area=2.5,rest=.15},
+    sustain={finish=.13,swings=1.25,long=20,heal=1.5,area=5,rest=.40},
+    aoe={finish=.06,swings=.60,long=15,heal=1,area=2,rest=.30},
+}
+local function policy(s) return policies[s.cfg.strategy] or policies.balanced end
+
+function ns.Reserve(s)
+    if not s.maximum then return end
+    local minimum=s.maximum*s.cfg.reserve/100
+    if minimum<=0 or not s.cfg.adaptiveMana or not s.cfg.survival then return minimum end
+    local price=s.cost.flash or s.cost.holy
+    if not price then return minimum end
+    local factor=policy(s).heal
+    if s.health and s.health<=.55 then factor=math.max(1.3,factor) end
+    return math.min(s.maximum,math.max(minimum,math.ceil(price*factor)))
+end
+
+local function saving(s,k)
+    if s.cfg.reserve==0 then return false end
+    if not s.mana or not s.maximum then return true end
+    return s.mana-(s.cost[k] or 0)<(s.floor or ns.Reserve(s))
+end
+function ns.Long(s)
+    if s.pack or s.cfg.mode=="pack" then return false end
+    if s.cfg.mode=="boss" then return true end
+    if s.ttk then return s.ttk>=policy(s).long end
+    return s.elite==true
+end
+local function closing(s)
+    if s.pack or s.cfg.mode~="level" or not s.melee then return false end
+    local p=policy(s)
+    local swing=math.min(4,math.max(1,s.speed or 2))
+    return s.targetHP and s.targetHP<=p.finish or s.ttk and s.ttk<=swing*p.swings
+end
+
+local function safety(s)
+    if not s.cfg.survival then return end
+    local hp=s.projected or s.health
+    if s.combat and hp and hp<=.18 and s.bubble==false and not s.hold then
+        if s.forbearance==false then
+            if available(s,"shield") then return "shield","DEFEND" end
+            if available(s,"protection") then return "protection","DEFEND" end
+        end
+        if hp<=.12 and available(s,"hands") then return "hands","RESCUE" end
+    end
+    if hp and hp<=s.cfg.healAt/100 and s.moving==false then
+        -- Prefer the fast cast under pressure. A stable, large deficit can
+        -- justify the slower Holy Light even when Flash is available.
+        local stable=s.combat and s.lossRate and s.lossRate<.035 and hp>.23 and
+            s.missing and s.flashBase and s.missing>s.flashBase*1.8
+        if s.combat and not stable and available(s,"flash") then return "flash","HEAL" end
+        if available(s,"holy") then return "holy","HEAL" end
+        if available(s,"flash") then return "flash","HEAL" end
+    end
+    if s.cfg.dispel and s.dispel then
+        if s.dispel~="Magic" and available(s,"purify") then return "purify","DISPEL" end
+        if available(s,"cleanse") then return "cleanse","DISPEL" end
+    end
+end
+
+local function preparation(s)
+    if s.combat then return end
+    local aura=s.cfg.aura
+    if aura=="auto" then aura=s.known.retribution and "retribution" or "devotion" end
+    if aura~="off" and s.hasAura==false and available(s,aura) then return aura,"AURA" end
+    local blessing=s.cfg.blessing
+    if blessing~="off" and s.blessed==false and available(s,blessing) then return blessing,"BLESS" end
+end
+
+local function damageSeal(s)
+    local choice=s.cfg.seal
+    if choice=="auto" then
+        if s.active=="command" or s.active=="righteous" then return s.active end
+        choice=s.speed and s.speed>=3.4 and s.twoHand~=false and "command" or "righteous"
+    end
+    if s.known[choice] then return choice end
+    if s.known.righteous then return "righteous" end
+    if s.known.command then return "command" end
+end
+
+local function support(s)
+    if s.cfg.seal~="auto" or not s.combat or s.hold or (s.ttk and s.ttk<6) then return end
+    if s.active and s.active~="righteous" and s.active~="command" and s.active~="crusader" then return end
+    if s.cfg.strategy=="aoe" and s.pack and s.shieldEquipped and s.known.furySeal then
+        return "furySeal","GUARD"
+    end
+    if s.cfg.strategy=="speed" then return end
+    if s.cfg.survival and s.health and s.health<.60 and s.known.lightSeal then return "lightSeal","LIGHT" end
+    local fraction=s.cfg.strategy=="sustain" and .52 or .28
+    if s.mana and s.maximum and s.mana/s.maximum<fraction and s.known.wisdomSeal then
+        return "wisdomSeal","WISDOM"
+    end
+end
+
+-- Restrict live spell queries to candidates for this particular pull.
+function ns.CheckSeals(s,check)
+    if s.active==nil or s.cfg.seal=="manual" or closing(s) then return end
+    if s.cfg.seal=="auto" and s.active and s.active~="righteous"
+        and s.active~="command" and s.active~="crusader" then return end
+    local utility=support(s)
+    if utility then check(s,utility) end
+    if s.cfg.opener and ns.Long(s) and not s.mark and s.cool.judge and s.active~="crusader" then
+        check(s,"crusader")
+    end
+    local preferred=damageSeal(s)
+    if preferred and (preferred~=s.active or s.left and s.left<=s.cfg.refresh) then check(s,preferred) end
+    if s.cfg.echo and not s.hold and s.echoKnown and s.commandStacks and s.righteousStacks then
+        if s.active=="command" and s.commandStacks==3 and preferred~="righteous" then check(s,"righteous") end
+        if s.active=="righteous" and s.righteousStacks==3 and preferred~="command" then check(s,"command") end
+    end
+end
+
+local function sealPlan(s)
+    if s.active==nil or s.cfg.seal=="manual" then return end
+    local utility,why=support(s)
+    if available(s,utility) and not saving(s,utility) then return utility,why end
+    if s.cfg.seal=="auto" and s.active and s.active~="righteous"
+        and s.active~="command" and s.active~="crusader" then return end
+    local preferred=damageSeal(s)
+    -- A visible Crusader debuff, including another Paladin's, suppresses
+    -- another opener. A fresh success waits for aura delivery before retry.
+    local needsMark=not s.mark and (not s.judged or s.mark==false and s.retryMark)
+    if ns.Long(s) and s.cfg.opener and needsMark and s.known.judge and s.known.crusader
+        and (not s.targetHP or s.targetHP>.35) and not saving(s,"crusader") then
+        if s.active=="crusader" then return "crusader","OPEN" end
+        if s.cool.judge==true and available(s,"crusader") then return "crusader","OPEN" end
+    end
+    if not preferred then return end
+    if s.cfg.echo and s.echoKnown~=false and not s.hold and s.known.command and s.known.righteous and
+        (preferred=="command" or preferred=="righteous") and s.commandStacks and s.righteousStacks then
+        if s.active=="command" and s.righteousStacks>0 or
+           s.active=="righteous" and s.commandStacks>0 then return s.active,"SEAL" end
+        if s.active=="command" and s.commandStacks==3 and not saving(s,"righteous") then
+            return "righteous","ECHO"
+        elseif s.active=="righteous" and s.righteousStacks==3 and not saving(s,"command") then
+            return "command","ECHO"
+        end
+    end
+    return preferred,"SEAL"
+end
+
+local function area(s)
+    if s.hold or not s.melee or not (s.pack or s.pack==nil and s.cfg.mode=="pack") then return end
+    if s.shieldEquipped and s.holyShieldUp==false and available(s,"holyShield") and not saving(s,"holyShield") then
+        return "holyShield","BLOCK"
+    end
+    local count=s.enemies or 3
+    local worth=(not s.ttk or s.ttk>=policy(s).area or count>=4)
+    local cost=s.cost.consecrate
+    if cost and s.maximum and cost/s.maximum>.09*count and s.cfg.strategy~="aoe" then worth=false end
+    if worth and available(s,"consecrate") and not saving(s,"consecrate") then return "consecrate","AREA" end
+    if s.twoHand~=true and available(s,"cleave") and not saving(s,"cleave") then return "cleave","AREA" end
+end
+
+function ns.ShouldRest(s)
+    if not s.cfg.rest or not s.restEnd or not s.mana or not s.maximum or s.combat then return false end
+    return s.mana<math.max(s.floor or 0,s.maximum*policy(s).rest)
+end
+
+function ns.Choose(s)
+    if s.pause then return nil,s.pause end
+    local key,why=safety(s)
+    if key then return key,why end
+    if ns.ShouldRest(s) and not s.melee then return nil,"REST" end
+    if not s.valid then return nil,"TARGET" end
+    local stun=s.cfg.stun
+    local pressure=s.lossRate and s.lossRate>=.06 and s.projected and s.projected<=.50
+    if s.combat and s.cast and available(s,"stun") and
+        (stun=="all" or stun=="heals" and s.healing or stun=="smart" and (s.healing or pressure)) then
+        return "stun",s.healing and "STOPHEAL" or "STUN"
+    end
+    local dying=closing(s)
+    if not dying and s.targetHP and s.targetHP<=.20 and available(s,"wrath")
+        and (s.moving==false or s.instantWrath) and not (s.melee and saving(s,"wrath")) then
+        return "wrath","FINISH"
+    end
+    if not dying then
+        key,why=preparation(s)
+        if key then return key,why end
+        local seal,reason=sealPlan(s)
+        if seal and available(s,seal) then
+            if s.active~=seal then return seal,reason end
+            if s.left and s.left<=s.cfg.refresh and (not s.ttk or s.ttk>s.left) then return seal,"REFRESH" end
+        end
+        if s.active=="crusader" and not s.mark and (not s.judged or s.mark==false and s.retryMark) and available(s,"judge") then
+            return "judge","MARK"
+        end
+        key,why=area(s)
+        if key then return key,why end
+    end
+    local conserve=false
+    if not dying then
+        local recover=s.cfg.strategy=="sustain" and s.regenAt and s.regenAt-s.now<=1.5
+            and s.mana and s.mana<s.maximum*.65 and s.melee and not s.pack
+        if recover and s.active and s.known[s.active] then
+            if s.cfg.swings then return s.active,"REGEN" end
+            return nil,"REGEN"
+        end
+        if s.arbiter and s.markLeft and s.markLeft<=3 and available(s,"strike") and not saving(s,"strike") then
+            return "strike","EXTEND"
+        end
+        if (s.active=="righteous" or s.active=="command") and available(s,"judge") then
+            if not saving(s,"judge") then return "judge","JUDGE" end
+            conserve=true
+        end
+        if available(s,"strike") then
+            if not saving(s,"strike") then return "strike","STRIKE" end
+            conserve=true
+        end
+        if s.cfg.exorcism and s.undeadOrDemon and available(s,"exorcism") and not s.hold then
+            if not saving(s,"exorcism") then return "exorcism","EXORCISE" end
+            conserve=true
+        end
+    end
+    if s.cfg.swings and s.melee and s.active and s.known[s.active] then
+        if dying then return s.active,"CLOSE" end
+        if conserve or s.low then return s.active,"SAVE" end
+        return s.active,"SWING"
+    end
+    return nil,s.melee==false and "RANGE" or "IDLE"
+end
+
+-- Only show a conditional follow-up if both actions are independently
+-- confirmed and affordable together. Never promote a preview on a timer.
+function ns.FollowUp(s,key,reason)
+    if not s.cfg.nextAction or not s.mana or not s.cost[key] then return end
+    local candidate
+    if reason=="JUDGE" or reason=="AREA" or reason=="BLOCK" then candidate="strike"
+    elseif reason=="STRIKE" and s.undeadOrDemon and not s.hold then candidate="exorcism" end
+    if candidate and available(s,candidate) and s.cost[candidate] and
+        s.mana-s.cost[key]-s.cost[candidate]>=(s.floor or 0) then return candidate end
+end

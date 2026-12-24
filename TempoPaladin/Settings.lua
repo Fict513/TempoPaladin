@@ -1,0 +1,220 @@
+local addonName,ns=...
+local L=ns.L
+-- Only these keys are optional on profiles saved before 2.0.
+local additions={
+    strategy="balanced",targets=0,autoPack=false,adaptiveMana=true,economy=true,
+    dispel=true,swingTimer=false,reserveMarker=true,echoMeter=true,nextAction=false,
+    cooldowns=true,rest=true,
+}
+ns.newOptions=additions
+local defaults={
+    enabled=true,mode="level",seal="auto",aura="auto",blessing="might",
+    reserve=10,refresh=2,healAt=35,survival=true,stun="heals",opener=true,echo=false,
+    exorcism=true,swings=true,resources=true,timers=true,style="ornate",motion=true,
+    contrast=false,highlights=true,opacity=100,idleopacity=100,size=64,scale=100,
+    x=0,y=-90,unlocked=false,summary=false,coach=false,
+}
+for key,value in pairs(additions) do defaults[key]=value end
+local choices={
+    strategy={"balanced","speed","sustain","aoe"},
+    mode={"level","pack","boss"},seal={"auto","righteous","command","manual","lightSeal","wisdomSeal","furySeal"},
+    aura={"auto","devotion","retribution","off"},blessing={"might","wisdom","off"},
+    stun={"off","heals","smart","all"},style={"ornate","clean","high"},
+}
+ns.ranges={targets={0,10,1},reserve={0,60,1},healAt={20,75,1},refresh={0,6,1},x={-8192,8192,1},y={-8192,8192,1},
+    opacity={30,100,1},idleopacity={30,100,1},scale={75,150,1},size={32,100,1}}
+ns.defaults,ns.choices=defaults,choices
+local sections={
+    {"rotation","enabled","strategy","mode","targets","autoPack","seal","aura","blessing","opener","refresh","reserve","adaptiveMana","economy","rest","echo","exorcism","swings"},
+    {"safety","survival","healAt","stun","dispel"},
+    {"appearance","style","size","scale","resources","timers","swingTimer","reserveMarker","echoMeter","nextAction","cooldowns","motion","contrast","highlights","opacity","idleopacity","unlocked"},
+    {"insights","summary","coach"},
+}
+local category,settings=nil,{}
+function ns.ValidOption(key,v)
+    if defaults[key]==nil or type(v)~=type(defaults[key]) then return false end
+    if choices[key] then
+        for _,value in ipairs(choices[key]) do if value==v then return true end end
+        return false
+    end
+    local range=ns.ranges[key]
+    return not range or (v>=range[1] and v<=range[2] and v==math.floor(v))
+end
+function ns.Say(message)
+    print("|cffffce52TempoPaladin|r  "..message)
+end
+
+local function commit(values)
+    for key,v in pairs(values) do ns.db[key]=v end
+    for key in pairs(values) do
+        local setting=settings[key]
+        if setting and setting.NotifyUpdate and not InCombatLockdown() then setting:NotifyUpdate() end
+    end
+    ns.SettingsChanged()
+end
+function ns.SetOption(key,value)
+    if not ns.ValidOption(key,value) then return ns.Say(L.invalid) end
+    if InCombatLockdown() and key~="mode" and key~="enabled" and key~="stun" and key~="survival"
+        and key~="strategy" and key~="targets" then
+        return ns.Say(L.COMBAT)
+    end
+    if key=="enabled" and not value then return commit({enabled=false,unlocked=false}) end
+    if key=="unlocked" and value then return commit({enabled=true,unlocked=true}) end
+    commit({[key]=value})
+end
+function ns.ApplyProfile(values)
+    if InCombatLockdown() or not ns.ProfileSnapshot(values) then return false end
+    commit(values)
+    return true
+end
+local function offset(n)
+    return math.min(8192,math.max(-8192,math.floor(n+0.5)))
+end
+function ns.SetPosition(x,y)
+    ns.db.x,ns.db.y=offset(x),offset(y)
+end
+
+local function optionsFor(key)
+    return function()
+        local menu = Settings.CreateControlTextContainer()
+        for _, option in ipairs(choices[key]) do
+            local label = option
+            menu:Add(option, L[label], L[label .. "Tip"])
+        end
+        return menu:GetData()
+    end
+end
+
+local function register(owner,key)
+    local default = defaults[key]
+    settings[key] = Settings.RegisterProxySetting(owner, addonName .. "_" .. key,
+        type(default), L[key], default,
+        function() return ns.db[key] end,
+        function(value) ns.SetOption(key,value) end)
+    return settings[key]
+end
+
+local function control(owner,key)
+    if ns.ranges[key] then
+        if not (Settings.CreateSlider and Settings.CreateSliderOptions) then return end
+        local labels = MinimalSliderWithSteppersMixin and MinimalSliderWithSteppersMixin.Label
+        local opts = Settings.CreateSliderOptions(unpack(ns.ranges[key]))
+        if labels and labels.Right and opts.SetLabelFormatter then
+            opts:SetLabelFormatter(labels.Right, function(n)
+                return tostring(math.floor(n+0.5))
+            end)
+        end
+        Settings.CreateSlider(owner, register(owner,key), opts, L[key .. "Tip"])
+    elseif choices[key] then
+        if Settings.CreateDropdown and Settings.CreateControlTextContainer then
+            Settings.CreateDropdown(owner, register(owner,key), optionsFor(key), L[key .. "Tip"])
+        end
+    else
+        Settings.CreateCheckbox(owner, register(owner,key), L[key .. "Tip"])
+    end
+end
+
+function ns.RegisterOptions()
+    if category or not ns.db or InCombatLockdown() then return end
+    if not (Settings and Settings.RegisterVerticalLayoutCategory and Settings.RegisterProxySetting
+            and Settings.CreateCheckbox and Settings.RegisterAddOnCategory) then return end
+    category = Settings.RegisterVerticalLayoutCategory(addonName)
+    for index, section in ipairs(sections) do
+        local owner = category
+        if index > 1 and Settings.RegisterVerticalLayoutSubcategory then
+            owner = Settings.RegisterVerticalLayoutSubcategory(category,L[section[1]]) or category
+        end
+        for i=2,#section do control(owner,section[i]) end
+    end
+    Settings.RegisterAddOnCategory(category)
+end
+
+
+function ns.Command(input)
+    local cmd,arg=input:lower():match("^%s*(%S*)%s*(.-)%s*$")
+    if cmd=="weapon" or cmd=="training" or cmd=="talents" then
+        if InCombatLockdown() then return ns.Say(L.COMBAT) end
+        return ns.CompanionReport(cmd,input:match("^%s*%S+%s*(.-)%s*$"))
+    end
+    if cmd=="strategy" and arg=="" then return ns.Say(L[ns.db.strategy]) end
+    if cmd=="balanced" or cmd=="speed" or cmd=="sustain" or cmd=="aoe" then
+        return ns.SetOption("strategy",cmd)
+    end
+    if cmd=="style" and arg=="minimal" then arg="clean" end
+    if cmd=="style" and arg=="contrast" then arg="high" end
+    if cmd=="targets" and arg=="auto" then arg="0" end
+    if cmd=="seal" then
+        arg=({wisdom="wisdomSeal",light="lightSeal",fury="furySeal"})[arg] or arg
+    end
+    if cmd=="" or cmd=="panel" or cmd=="ui" then return ns.OpenPanel(arg) end
+    if cmd=="on" or cmd=="off" then return ns.SetOption("enabled",cmd=="on") end
+    if cmd=="level" or cmd=="boss" or cmd=="pack" or cmd=="resume" then
+        return ns.SetOption("mode",cmd=="resume" and "level" or cmd)
+    end
+    if cmd=="hold" then
+        if arg=="" then ns.hold=not ns.hold
+        elseif arg=="on" or arg=="off" then ns.hold=arg=="on"
+        else return ns.Say(L.invalid) end
+        ns.Say(ns.hold and L.holding or L.released)
+        return ns.SettingsChanged()
+    end
+    if cmd=="why" or cmd=="explain" or cmd=="status" or cmd=="restrictions" or cmd=="check"
+        or cmd=="insights" or cmd=="recap" or cmd=="session" or cmd=="coachme" or cmd=="timing" then
+        return ns.Report(cmd)
+    end
+    if cmd=="profile" then
+        ns.ProfileCommand(arg)
+        if not InCombatLockdown() then ns.RefreshPanel() end
+        return
+    end
+    if cmd=="minimap" and InCombatLockdown() then return ns.Say(L.COMBAT) end
+    if cmd=="minimap" then return ns.MinimapCommand(arg) end
+    if cmd=="options" then
+        if InCombatLockdown() then return ns.Say(L.COMBAT) end
+        ns.RegisterOptions()
+        if category and Settings.OpenToCategory then return Settings.OpenToCategory(category:GetID()) end
+        return ns.OpenPanel()
+    end
+    if cmd=="reset" or cmd=="center" then
+        if InCombatLockdown() then return ns.Say(L.COMBAT) end
+        local values={x=defaults.x,y=defaults.y}
+        if cmd=="reset" then values.size,values.scale=defaults.size,defaults.scale end
+        return commit(values)
+    end
+    if cmd=="replay" then return ns.ReplayCommand(arg) end
+    if cmd=="unlock" or cmd=="lock" or cmd=="preview" then
+        if InCombatLockdown() then return ns.Say(L.COMBAT) end
+        if cmd=="preview" then ns.PreviewNext() end
+        return ns.SetOption("unlocked",cmd~="lock")
+    end
+    for key in pairs(defaults) do if cmd==key:lower() then cmd=key break end end
+    if defaults[cmd]~=nil then
+        if arg=="" then return ns.Say(cmd.."   "..tostring(ns.db[cmd])) end
+        if ns.ranges[cmd] then return ns.SetOption(cmd,tonumber(arg)) end
+        if choices[cmd] then return ns.SetOption(cmd,arg) end
+        if arg=="on" or arg=="off" then return ns.SetOption(cmd,arg=="on") end
+    end
+    for _,line in ipairs(L.help) do ns.Say(line) end
+end
+
+BINDING_NAME_TEMPOPALADIN_BOSS=L.boss
+BINDING_NAME_TEMPOPALADIN_PACK=L.pack
+BINDING_NAME_TEMPOPALADIN_LEVEL=L.level
+BINDING_NAME_TEMPOPALADIN_HOLD=L.hold
+function TempoPaladin_ToggleHold()
+    if ns.db then ns.Command("hold") end
+end
+function TempoPaladin_SelectPreset(mode)
+    if ns.db then ns.SetOption("mode",mode) end
+end
+
+function ns.InitSettings()
+    local db=type(TempoPaladinDB)=="table" and TempoPaladinDB or {}
+    for k,v in pairs(defaults) do if not ns.ValidOption(k,db[k]) then db[k]=v end end
+    db.unlocked=false
+    if type(db.profiles)~="table" or db.profiles==db then db.profiles={} end
+    ns.db,TempoPaladinDB=db,db
+    SLASH_TEMPOPALADIN1="/tpal"
+    SLASH_TEMPOPALADIN2="/tempopaladin"
+    SlashCmdList.TEMPOPALADIN=ns.Command
+end

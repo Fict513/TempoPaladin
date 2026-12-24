@@ -1,0 +1,14 @@
+<Bindings>
+  <Binding name="TEMPOPALADIN_BOSS" category="TempoPaladin">
+    TempoPaladin_SelectPreset("boss")
+  </Binding>
+  <Binding name="TEMPOPALADIN_PACK" category="TempoPaladin">
+    TempoPaladin_SelectPreset("pack")
+  </Binding>
+  <Binding name="TEMPOPALADIN_LEVEL" category="TempoPaladin">
+    TempoPaladin_SelectPreset("level")
+  </Binding>
+  <Binding name="TEMPOPALADIN_HOLD" category="TempoPaladin">
+    TempoPaladin_ToggleHold()
+  </Binding>
+</Bindings>

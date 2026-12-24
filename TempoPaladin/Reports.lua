@@ -1,0 +1,223 @@
+local _,ns=...
+local L=ns.L
+local fight
+local history={}
+ns.history=history
+local function pct(n,d)
+    if not n or not d or d<=0 then return "—" end
+    return math.floor(100*n/d+.5).."%"
+end
+local function flag(v) return v==nil and "?" or v and L.ON or L.OFF end
+
+function ns.StartFight()
+    if fight then return end
+    local now=GetTime()
+    fight={start=now,mode=ns.db.mode,strategy=ns.db.strategy,last=now,observed=0,sealed=0,eligible=0,
+        early=0,missed=0,kills=0,spent=0,healCost=0,healBase=0,
+        judges=0,strikes=0,heals=0,rows={}}
+end
+function ns.CancelFight() fight=nil end
+function ns.RecordKill(attacker)
+    if not fight or not ns.Readable(attacker) or type(attacker)~="string" or attacker=="" then return end
+    if not C_Secrets or ns.GetPublic(C_Secrets.ShouldUnitIdentityBeSecret,"player")~=false then return end
+    -- No identities are retained or printed. Party members' kills do not count.
+    if ns.GetPublic(UnitGUID,"player")==attacker then fight.kills=fight.kills+1 end
+end
+function ns.Success(key,id,amount)
+    if not fight then return end
+    if amount then fight.spent=fight.spent+amount else fight.partial=true end
+    if key=="judge" then
+        fight.judges=fight.judges+1
+        fight.opportunity=nil
+    elseif key=="strike" then fight.strikes=fight.strikes+1
+    elseif key=="flash" or key=="holy" or key=="hands" then
+        fight.heals=fight.heals+1
+        if amount and amount>0 and ns.book.minHeal[id] then
+            fight.healCost=fight.healCost+amount
+            fight.healBase=fight.healBase+ns.book.minHeal[id]
+        end
+    elseif key and key==fight.active and fight.expires and
+        fight.expires-GetTime()>ns.db.refresh+1 then fight.early=fight.early+1 end
+end
+local function endOpportunity(now)
+    if fight.opportunity and now-fight.opportunity>=2 then fight.missed=fight.missed+1 end
+    fight.opportunity=nil
+end
+function ns.EndTarget()
+    if fight then endOpportunity(GetTime()) end
+end
+
+local function closeInterval(now)
+    local dt=math.max(0,now-fight.last)
+    if fight.valid then
+        fight.eligible=fight.eligible+dt
+        if fight.active~=nil then
+            fight.observed=fight.observed+dt
+            if fight.active then fight.sealed=fight.sealed+dt end
+        end
+    end
+    fight.last=now
+end
+function ns.Observe(s,key,reason,now)
+    if not fight then return end
+    closeInterval(now)
+    fight.valid,fight.active,fight.expires=s.valid,s.active,s.expires
+    if s.cfg.mode~=fight.mode or s.cfg.strategy~=fight.strategy then fight.mixed=true end
+    if reason=="JUDGE" or reason=="MARK" then
+        fight.opportunity=fight.opportunity or now
+    else endOpportunity(now) end
+    if s.mana then fight.low=math.min(fight.low or 1,s.mana/s.maximum) end
+    local id,texture,spell=ns.Resolve(s,key)
+    if id and texture and (id~=fight.prev or reason~=fight.reason or s.cfg.mode~=fight.prevMode) then
+        local rows=fight.rows
+        if #rows==8 then table.remove(rows,1) end
+        rows[#rows+1]={time=now-fight.start,reason=reason,spell=spell,
+            texture=texture,floor=s.floor,commandStacks=s.commandStacks,righteousStacks=s.righteousStacks,mana=s.mana,maximum=s.maximum,left=s.left,span=s.span,mode=s.cfg.mode}
+    end
+    fight.prev,fight.reason,fight.prevMode=id,reason,s.cfg.mode
+end
+
+function ns.FightText(f)
+    return string.format(L.fightLine,L[f.mode],f.duration,pct(f.sealed,f.observed),
+        pct(f.observed,f.eligible),pct(f.low,1))
+end
+local function ratio(n,d)
+    if not d or d<=0 then return L.missing end
+    return string.format("%.1f",n/d)
+end
+function ns.EconomyText(f)
+    return string.format(L.economyLine,f.partial and L.missing or f.spent,f.kills>0 and f.kills or L.missing,
+        ratio(f.duration,f.kills),f.partial and L.missing or ratio(f.spent,f.kills))
+end
+function ns.EfficiencyText(f)
+    return string.format(L.efficiencyLine,f.early,f.missed,ratio(f.healBase,f.healCost))
+end
+function ns.Personal()
+    local n,early,missed,low,seal=0,0,0,0,0
+    for _,f in ipairs(history) do
+        if not f.mixed and f.mode==ns.db.mode and f.strategy==ns.db.strategy
+            and f.eligible>=5 and f.observed>=.8*f.eligible then
+            n=n+1
+            if f.low and f.low<.1 then low=low+1 end
+            if f.early>0 then early=early+1 end
+            if f.missed>0 then missed=missed+1 end
+            if f.sealed<.8*f.observed then seal=seal+1 end
+        end
+    end
+    if n<3 then return L.needHistory end
+    local tip=low*2>=n and L.tipMana or seal*2>=n and L.tipSeal or early*2>=n and L.tipRefresh
+        or missed*2>=n and L.tipJudge or L.tipGood
+    return L.personalLine:format(n,tip)
+end
+function ns.Coaching(f)
+    if f.observed<5 or f.observed<.8*f.eligible then return L.tooLittle end
+    if f.sealed<.8*f.observed then return L.checkSeal end
+    if f.low and f.low<.1 then return L.lowMana end
+    return L.steady
+end
+function ns.FinishFight()
+    if not fight then return end
+    local now=GetTime()
+    closeInterval(now)
+    endOpportunity(now)
+    local f=fight
+    fight=nil
+    f.duration=now-f.start
+    if f.duration<=0 then return end
+    if history[1] then history[1].rows=nil end
+    table.insert(history,1,f)
+    history[11]=nil
+    if ns.db.summary then ns.Say(ns.FightText(f)) end
+    if ns.db.coach then
+        local tip=ns.Personal()
+        ns.Say(tip==L.needHistory and ns.Coaching(f) or tip)
+    end
+end
+
+function ns.ReplayCommand(arg)
+    if InCombatLockdown() then return ns.Say(L.COMBAT) end
+    if arg=="off" then
+        ns.replayStep=nil
+        return ns.SettingsChanged()
+    end
+    if not ns.db.enabled or ns.db.unlocked then return ns.Say(L.lockFirst) end
+    local rows=history[1] and history[1].rows
+    if not rows or #rows==0 then return ns.Say(L.noRows) end
+    local i=tonumber(arg)
+    if arg=="" or arg=="next" then i=(ns.replayStep or 0)%#rows+1 end
+    if arg=="prev" then i=((ns.replayStep or 1)-2)%#rows+1 end
+    if not i or not rows[i] then return ns.Say(L.replayHelp) end
+    ns.replayStep=i
+    ns.RenderReplay(rows[i],i,#rows)
+    ns.RefreshControls()
+end
+
+local function label(k)
+    return ns.book.labels[k] or ("#"..ns.book.known[k])
+end
+function ns.Readings()
+    local s=ns.last or {}
+    return string.format(L.readings,pct(s.mana,s.maximum),pct(s.health,1),pct(s.targetHP,1),
+        s.active and label(s.active) or flag(s.active))
+end
+function ns.Status()
+    return table.concat({L[ns.db.strategy],L[ns.db.mode],L[ns.db.seal],ns.db.enabled and L.hudOn or L.hudOff,
+        ns.hold and L.holdOn or L.holdOff},"   ·   ")
+end
+
+function ns.Report(cmd)
+    local say=ns.Say
+    if cmd=="why" or cmd=="explain" then
+        local reason=ns.reason
+        if ns.replayStep then reason=history[1].rows[ns.replayStep].reason
+        elseif ns.db.unlocked then reason="TEST" end
+        return say(L.details[reason] or L.details.IDLE)
+    end
+    if cmd=="coachme" then return say(ns.Personal()) end
+    if cmd=="timing" then
+        local s=ns.last or {}
+        local function time(t) return t and string.format("%.1fs",math.max(0,t-GetTime())) or L.missing end
+        say(L.combatTime:format(s.ttk and string.format("%.1fs",s.ttk) or L.missing,
+            s.lossRate and pct(s.lossRate,1).."/s" or L.missing,s.enemies or L.missing,pct(s.floor,s.maximum)))
+        say(L.windows:format(time(s.markEnd),time(s.forbearanceEnd),time(s.regenAt),time(s.swingEnd)))
+        return say(L.defenseLine:format(ns.DefenseStatus("shield"),ns.DefenseStatus("protection"),ns.DefenseStatus("hands")))
+    end
+    if cmd=="status" then return say(ns.Status()) end
+    if cmd=="restrictions" then
+        say(ns.Readings())
+        return say(L.unknownHint)
+    end
+    if cmd=="check" then
+        local version,build,_,interface=GetBuildInfo()
+        say(string.format(L.build,version,build,interface))
+        say(ns.Status())
+        for _,k in ipairs(ns.spells) do
+            if ns.book.known[k] then say(string.format(L.rank,label(k),ns.book.known[k],ns.book.icons[k] or "?")) end
+        end
+        say(L.echo.."   "..flag(ns.book.echo))
+        return say(ns.Readings())
+    end
+    if not history[1] then return say(L.empty) end
+    if cmd=="session" then
+        local totals={duration=0,kills=0,spent=0}
+        for _,f in ipairs(history) do
+            say(ns.FightText(f).."   ·   "..ns.EconomyText(f))
+            if f.kills>0 then
+                totals.duration=totals.duration+f.duration
+                totals.kills=totals.kills+f.kills
+                totals.spent=totals.spent+f.spent
+                totals.partial=totals.partial or f.partial
+            end
+        end
+        say(ns.EconomyText(totals))
+        say(ns.Personal())
+    else
+        local f=history[1]
+        say(ns.FightText(f))
+        say(string.format(L.counts,f.judges,f.strikes,f.heals))
+        say(ns.EconomyText(f))
+        say(ns.EfficiencyText(f))
+        say(ns.Coaching(f))
+        say(ns.Personal())
+    end
+end
