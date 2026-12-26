@@ -1,10 +1,12 @@
 local addonName,ns=...
 local L=ns.L
--- Only these keys are optional on profiles saved before 2.0.
+-- These keys receive defaults when loaded from older profiles.
 local additions={
     strategy="balanced",targets=0,autoPack=false,adaptiveMana=true,economy=true,
     dispel=true,swingTimer=false,reserveMarker=true,echoMeter=true,nextAction=false,
     cooldowns=true,rest=true,
+    levelMomentum=true,momentumHUD=false,supplies=false,
+    cockpit="classic",warnings=false,response=300,goal="adaptive",
 }
 ns.newOptions=additions
 local defaults={
@@ -17,18 +19,19 @@ local defaults={
 for key,value in pairs(additions) do defaults[key]=value end
 local choices={
     strategy={"balanced","speed","sustain","aoe"},
+    cockpit={"classic","minimal","advanced"},goal={"adaptive","velocity","assassin","survivor"},
     mode={"level","pack","boss"},seal={"auto","righteous","command","manual","lightSeal","wisdomSeal","furySeal"},
     aura={"auto","devotion","retribution","off"},blessing={"might","wisdom","off"},
     stun={"off","heals","smart","all"},style={"ornate","clean","high"},
 }
-ns.ranges={targets={0,10,1},reserve={0,60,1},healAt={20,75,1},refresh={0,6,1},x={-8192,8192,1},y={-8192,8192,1},
+ns.ranges={response={100,1000,50},targets={0,10,1},reserve={0,60,1},healAt={20,75,1},refresh={0,6,1},x={-8192,8192,1},y={-8192,8192,1},
     opacity={30,100,1},idleopacity={30,100,1},scale={75,150,1},size={32,100,1}}
 ns.defaults,ns.choices=defaults,choices
 local sections={
-    {"rotation","enabled","strategy","mode","targets","autoPack","seal","aura","blessing","opener","refresh","reserve","adaptiveMana","economy","rest","echo","exorcism","swings"},
+    {"rotation","enabled","strategy","mode","targets","autoPack","seal","aura","blessing","opener","refresh","reserve","adaptiveMana","economy","rest","echo","exorcism","swings","levelMomentum"},
     {"safety","survival","healAt","stun","dispel"},
-    {"appearance","style","size","scale","resources","timers","swingTimer","reserveMarker","echoMeter","nextAction","cooldowns","motion","contrast","highlights","opacity","idleopacity","unlocked"},
-    {"insights","summary","coach"},
+    {"appearance","style","size","scale","resources","timers","swingTimer","reserveMarker","echoMeter","nextAction","momentumHUD","cooldowns","motion","contrast","highlights","opacity","idleopacity","unlocked"},
+    {"insights","summary","coach","supplies","goal","cockpit","warnings","response"},
 }
 local category,settings=nil,{}
 function ns.ValidOption(key,v)
@@ -132,6 +135,44 @@ end
 
 function ns.Command(input)
     local cmd,arg=input:lower():match("^%s*(%S*)%s*(.-)%s*$")
+    if cmd=="cadence" or cmd=="playbook" then return ns.CadenceCommand(cmd,arg) end
+    if cmd=="clocks" or cmd=="watch" or cmd=="pace" or cmd=="pathfinder" or cmd=="field" or
+        cmd=="audit" or cmd=="studio" or cmd=="cockpit" and arg=="" then return ns.StudioCommand(cmd,arg) end
+    if cmd=="workshop" or cmd=="optimize" or cmd=="rotations" or cmd=="monte" then
+        if InCombatLockdown() then return ns.Say(L.COMBAT) end
+        if ns.WorkshopCommand then ns.WorkshopCommand(arg=="" and cmd or cmd.." "..arg) end
+        return ns.RefreshPanel()
+    end
+    if cmd=="danger" then return ns.DangerCommand(arg) end
+    if cmd=="trials" then return ns.Trials() end
+    if cmd=="xp" then ns.SampleXP() return ns.Say(ns.XPText()) end
+    if cmd=="momentum" then return ns.Say(ns.MomentumText()) end
+    if cmd=="scores" then return ns.Say(ns.ScoreText()) end
+    if cmd=="dashboard" then return ns.OpenPanel("insights") end
+    if cmd=="start" then
+        if InCombatLockdown() then return ns.Say(L.COMBAT) end
+        if arg~="" and arg~="balanced" and arg~="speed" and arg~="sustain" and arg~="aoe" then
+            return ns.Say(L.startHelp)
+        end
+        commit({mode="level",strategy=arg~="" and arg or "balanced"})
+        return ns.Say(ns.Status())
+    end
+    if cmd=="hud" and (arg=="momentum" or arg=="single") then
+        return ns.SetOption("momentumHUD",arg=="momentum")
+    end
+    if cmd=="supplies" and arg=="" then
+        local message=ns.SuppliesText()
+        return ns.Say(message)
+    end
+    if cmd=="drink" then
+        if arg=="" then return ns.Say(L.drinkHelp) end
+        if InCombatLockdown() then return ns.Say(L.COMBAT) end
+        local id=arg=="off" and 0 or ns.Id(arg)
+        if not id then return ns.Say(L.drinkHelp) end
+        ns.db.drinkItem,ns.warnedDrink=id,nil
+        local message=ns.SuppliesText()
+        return ns.Say(message)
+    end
     if cmd=="weapon" or cmd=="training" or cmd=="talents" then
         if InCombatLockdown() then return ns.Say(L.COMBAT) end
         return ns.CompanionReport(cmd,input:match("^%s*%S+%s*(.-)%s*$"))
@@ -182,6 +223,7 @@ function ns.Command(input)
         return commit(values)
     end
     if cmd=="replay" then return ns.ReplayCommand(arg) end
+    if cmd=="scrub" then return ns.Scrub(arg) end
     if cmd=="unlock" or cmd=="lock" or cmd=="preview" then
         if InCombatLockdown() then return ns.Say(L.COMBAT) end
         if cmd=="preview" then ns.PreviewNext() end
@@ -214,6 +256,10 @@ function ns.InitSettings()
     db.unlocked=false
     if type(db.profiles)~="table" or db.profiles==db then db.profiles={} end
     ns.db,TempoPaladinDB=db,db
+    local drink=type(db.drinkItem)=="number" and ns.Id(tostring(db.drinkItem))
+    db.drinkItem=drink or 0
+    ns.NormalizeDanger()
+    ns.InitCadence()
     SLASH_TEMPOPALADIN1="/tpal"
     SLASH_TEMPOPALADIN2="/tempopaladin"
     SlashCmdList.TEMPOPALADIN=ns.Command

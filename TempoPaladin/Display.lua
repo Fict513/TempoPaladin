@@ -4,17 +4,18 @@ local frame,icon,rim,title,name,detail,resources
 local media="Interface\\AddOns\\TempoPaladin\\Media\\"
 local metal,leftWing,rightWing,sealTrack,manaTrack,sealBar,manaBar
 local halo,flat,ticking,pulse,highlight
-local marker,echo,follow,nextLabel,swing,cd,rest
+local marker,echo,follow,following,nextLabel,swing,cd,rest
 local swingEnd,swingSpan,cdEnd,cdSpan
-local markerX,previewIcon
+local markerX,previewIcon,laterIcon
+local third,fourth,alertText
 local dragging=false
 local refit,textScale
 local lastID,lastTitle,lastName,lastDetail,lastColor,lastAlpha,lastFormat
 local gold={1,.81,.31}
-local passive={SWING=true,SAVE=true,CLOSE=true,REGEN=true}
+local passive={SWING=true,SAVE=true,CLOSE=true,REGEN=true,NEXT_PULL=true}
 local blue,bright,alert={.32,.74,1},{.38,.95,1},{1,.96,.16}
 local colors={
-    FINISH={1,.55,.19},STUN={1,.39,.24},STOPHEAL={1,.39,.24},
+    FINISH={1,.55,.19},STUN={1,.39,.24},STOPHEAL={1,.39,.24},PRIORITY_CAST={1,.39,.24},
     HEAL={.45,1,.66},DEFEND={.41,.86,1},RESCUE={.45,1,.66},
     REFRESH={.41,.98,.86},ECHO={1,.65,.88},TEST={.41,.98,.86},
 }
@@ -22,7 +23,7 @@ local dim={.86,.80,.68}
 local function tint(reason)
     if passive[reason] then return dim end
     if ns.db.contrast or ns.db.style=="high" then
-        if reason=="STUN" or reason=="STOPHEAL" then return alert end
+        if reason=="STUN" or reason=="STOPHEAL" or reason=="PRIORITY_CAST" then return alert end
         if colors[reason] then return bright end
     end
     if reason=="BLOCK" or reason=="DISPEL" or reason=="WISDOM" then return blue end
@@ -169,6 +170,17 @@ function ns.CreateDisplay()
     follow=frame:CreateTexture(nil,"OVERLAY",nil,3)
     follow:SetTexCoord(.05,.95,.05,.95)
     follow:SetAlpha(.76)
+    following=frame:CreateTexture(nil,"OVERLAY",nil,3)
+    following:SetTexCoord(.05,.95,.05,.95)
+    following:SetAlpha(.55)
+    third=frame:CreateTexture(nil,"OVERLAY",nil,3)
+    fourth=frame:CreateTexture(nil,"OVERLAY",nil,3)
+    for i,t in ipairs({third,fourth}) do
+        t:SetTexCoord(.05,.95,.05,.95)
+        t:SetAlpha(i==1 and .46 or .38)
+    end
+    alertText=label("GameFontNormalSmall")
+    alertText:SetTextColor(1,.62,.26)
     nextLabel=label("GameFontNormalSmall")
     nextLabel:SetText(L.nextHint)
     nextLabel:SetTextColor(.68,.86,1)
@@ -210,7 +222,7 @@ function ns.Layout()
     flat:SetShown(not ornate)
     local diameter = math.floor((ornate and outer or size+2*px(2))*84/72+0.5)
     halo:SetSize(diameter,diameter)
-    local limitX = math.max(0, UIParent:GetWidth()/2-px(180))
+    local limitX = math.max(0, UIParent:GetWidth()/2-px(db.momentumHUD and 190 or 180))
     local limitY = math.max(0, UIParent:GetHeight()/2-outer/2-px(110))
     if not dragging then
         place(frame,"CENTER",UIParent,"CENTER",math.min(limitX,math.max(-limitX,db.x)),
@@ -244,6 +256,16 @@ function ns.Layout()
     local side=math.max(px(23),math.floor(size*.52))
     follow:SetSize(side,side)
     place(follow,"LEFT",metal,"RIGHT",px(12),0)
+    following:SetSize(side,side)
+    place(following,"LEFT",follow,"RIGHT",px(5),0)
+    third:SetSize(side,side)
+    fourth:SetSize(side,side)
+    place(third,"LEFT",following,"RIGHT",px(5),0)
+    place(fourth,"LEFT",third,"RIGHT",px(5),0)
+    local available=UIParent:GetWidth()/2-math.min(limitX,math.max(-limitX,db.x))-outer/2-px(12)
+    ns.queueLimit=math.max(0,math.min(4,math.floor(available/(side+px(5)))))
+    place(alertText,"BOTTOM",title,"TOP",0,px(3))
+    typeSize(alertText,math.max(11,px(13)))
     typeSize(nextLabel,math.max(10,px(11)))
     place(nextLabel,"TOP",follow,"BOTTOM",0,-px(2))
     place(rest,"CENTER",frame,"CENTER",0,0)
@@ -335,7 +357,7 @@ local function paint(s,texture,reason,heading,caption,extra,history)
         icon:SetDesaturated(passive[reason]==true)
         lastColor=color
     end
-    local glow=cfg.highlights and (reason=="STUN" or reason=="STOPHEAL" or reason=="FINISH" or
+    local glow=cfg.highlights and (reason=="STUN" or reason=="STOPHEAL" or reason=="PRIORITY_CAST" or reason=="FINISH" or
         reason=="HEAL" or reason=="DEFEND" or reason=="RESCUE") and reason
     if glow~=highlight then
         highlight=glow
@@ -379,10 +401,20 @@ local function paint(s,texture,reason,heading,caption,extra,history)
     end
     local stacks=math.max(s.commandStacks or 0,s.righteousStacks or 0)
     if cfg.echoMeter and stacks>0 then echo:SetText(L.echoCount:format(stacks)) echo:Show() else echo:Hide() end
-    local nextIcon=cfg.nextAction and s.nextKey and ns.book.icons[s.nextKey]
+    local nextIcon=s.nextKey and ns.book.icons[s.nextKey]
+    local secondIcon=nextIcon and s.laterKey and ns.book.icons[s.laterKey]
     if nextIcon and nextIcon~=previewIcon then follow:SetTexture(nextIcon) previewIcon=nextIcon end
     follow:SetShown(not not nextIcon)
     nextLabel:SetShown(not not nextIcon)
+    if secondIcon and secondIcon~=laterIcon then following:SetTexture(secondIcon) laterIcon=secondIcon end
+    following:SetShown(not not secondIcon)
+    if s.thirdKey then third:SetTexture(ns.book.icons[s.thirdKey]) end
+    if s.fourthKey then fourth:SetTexture(ns.book.icons[s.fourthKey]) end
+    third:SetShown(s.thirdKey~=nil)
+    fourth:SetShown(s.fourthKey~=nil)
+    local warning=cfg.warnings and cfg.cockpit~="minimal" and s.warning
+    if warning then alertText:SetText(warning) fit(alertText,13,240*textScale) end
+    alertText:SetShown(not not warning)
     swingEnd,cdEnd=nil,nil
     if cfg.swingTimer and s.swingEnd and not history then
         swingEnd,swingSpan=s.swingEnd,s.swingDuration
@@ -397,7 +429,7 @@ local function paint(s,texture,reason,heading,caption,extra,history)
     end
     cd:SetShown(cdEnd~=nil)
     if not history and cfg.timers then
-        if (reason=="STUN" or reason=="STOPHEAL") and s.castEnd then deadline,formatTime=s.castEnd,L.castTime
+        if (reason=="STUN" or reason=="STOPHEAL" or reason=="PRIORITY_CAST") and s.castEnd then deadline,formatTime=s.castEnd,L.castTime
         elseif s.forbearanceEnd and s.health and s.health<.35 then deadline,formatTime=s.forbearanceEnd,L.lockoutTime
         elseif s.regenAt and (reason=="REGEN" or reason=="SAVE") then deadline,formatTime=s.regenAt,L.regenTime
         elseif s.markEnd and (not s.left or s.left>5) then deadline,formatTime=s.markEnd,L.markTime
@@ -419,10 +451,16 @@ function ns.Render(s,key,reason)
         rest:Show()
         return
     end
-    if not key or not ns.book.icons[key] then return ns.Hide() end
+    if not key or not ns.book.icons[key] then
+        ns.Hide()
+        if s.cfg.warnings and s.cfg.cockpit~="minimal" and s.warning then
+            rest:SetText(s.warning) rest:Show()
+        end
+        return
+    end
     local _,texture,caption=ns.Resolve(s,key)
     if passive[reason] then caption=L.passive end
-    local heading=L[reason].."  ·  "..L[s.pack and "pack" or s.cfg.mode]
+    local heading=L[reason].."  ·  "..(s.personal and "Cadence" or L[s.pack and "pack" or s.cfg.mode])
     paint(s,texture,reason,heading,caption)
 end
 local preview=1

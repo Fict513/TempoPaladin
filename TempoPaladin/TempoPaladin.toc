@@ -1,7 +1,8 @@
 ## Interface: 16001
 ## Title: TempoPaladin
-## Notes: Adaptive Paladin PvE leveling for WoW Forever. Manual HUD, training, strategies and fight reports. Open with /tpal.
-## Version: 2.0.0
+## IconTexture: Interface\AddOns\TempoPaladin\Media\Badge.tga
+## Notes: Cadence. Manual Paladin leveling advice, route pace and combat review for WoW Forever. Open with /tpal.
+## Version: 16.0.0
 ## SavedVariablesPerCharacter: TempoPaladinDB
 
 Locale.lua
@@ -13,10 +14,19 @@ HealCatalog.lua
 Tracking.lua
 Paladin.lua
 Companion.lua
+Roster.lua
+Comparison.lua
+PersonalMeter.lua
+Cadence.lua
+Routes.lua
+Precision.lua
+Workshop.lua
+Momentum.lua
 Display.lua
 Reports.lua
 Minimap.lua
 Widgets.lua
+Studio.lua
 Panel.lua
 Quick.lua
 Main.lua

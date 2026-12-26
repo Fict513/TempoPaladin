@@ -16,11 +16,12 @@ local common={
     "SPELL_UPDATE_COOLDOWN","SPELL_UPDATE_USABLE","SPELL_RANGE_CHECK_UPDATE","SPELL_DATA_LOAD_RESULT",
     "ADDON_RESTRICTION_STATE_CHANGED","UI_SCALE_CHANGED",
     "PLAYER_SWING","NAME_PLATE_UNIT_ADDED","NAME_PLATE_UNIT_REMOVED","PARTY_KILL","ITEM_DATA_LOAD_RESULT",
+    "PLAYER_XP_UPDATE","GROUP_ROSTER_UPDATE","BAG_UPDATE_DELAYED","UNIT_AURA",
 }
 local player={"UNIT_POWER_UPDATE","UNIT_MAXPOWER","UNIT_DISPLAYPOWER",
     "UNIT_SPELLCAST_SUCCEEDED","UNIT_SPELLCAST_FAILED_QUIET","UNIT_ATTACK_SPEED"}
 local both={
-    "UNIT_HEALTH","UNIT_MAXHEALTH","UNIT_FLAGS","UNIT_AURA",
+    "UNIT_HEALTH","UNIT_MAXHEALTH","UNIT_FLAGS",
     "UNIT_SPELLCAST_START","UNIT_SPELLCAST_STOP","UNIT_SPELLCAST_INTERRUPTED","UNIT_SPELLCAST_FAILED",
     "UNIT_SPELLCAST_CHANNEL_START","UNIT_SPELLCAST_CHANNEL_STOP","UNIT_SPELLCAST_INTERRUPTIBLE",
     "UNIT_SPELLCAST_NOT_INTERRUPTIBLE","UNIT_SPELLCAST_DELAYED","UNIT_SPELLCAST_CHANNEL_UPDATE",
@@ -83,16 +84,23 @@ update=function()
         else pending[k]=nil end
     end
     s.retryMark=judged and now>=judged+8
+    ns.AssessCast(s)
     local key,reason=ns.Choose(s)
-    s.nextKey=ns.FollowUp(s,key,reason)
+    key,reason=ns.LevelingChoice(s,key,reason)
+    key,reason=ns.CadenceChoice(s,key,reason)
+    if reason=="NEXT_PULL" then ns.CountRecoveryHold(s.swingEnd) end
+    s.nextKey,s.laterKey,s.thirdKey,s.fourthKey=ns.ForecastQueue(s,key,reason)
     ns.last,ns.key,ns.reason=s,key,reason
     ns.Observe(s,key,reason,now)
     ns.Render(s,key,reason)
     if s.expires then consider(s.expires-ns.db.refresh) consider(s.expires) end
     consider(s.castEnd)
+    consider(s.responseAt) consider(s.quiet) consider(s.recheck)
+    consider(s.personalEnd)
     consider(s.markEnd) consider(s.forbearanceEnd) consider(s.holyShieldEnd)
     if s.arbiter and s.markEnd then consider(s.markEnd-3) end
     consider(s.targetTrendEnd) consider(s.playerTrendEnd) consider(s.cdEnd)
+    if reason=="NEXT_PULL" then consider(s.swingEnd) end
     if s.regenAt then consider(s.regenAt-1.5) consider(s.regenAt) end
     if s.restEnd then consider(s.restEnd) end
     if judged and s.mark==false then consider(judged+8) end
@@ -101,11 +109,18 @@ end
 
 function ns.SettingsChanged()
     if not started then return end
-    ns.replayStep=nil
+    ns.replayStep,ns.replayFight=nil,nil
+    ns.BreakPulls()
+    ns.EndTarget()
     hide()
     ns.InvalidateBuffs()
     if ns.book then ns.WatchRange(ns.db.enabled) end
-    if not ns.db.enabled then ns.CancelFight() ns.ResetTracking("off") end
+    if not ns.db.enabled then
+        ns.CancelFight() ns.ResetTracking("off")
+        if ns.CancelWorkshop then ns.CancelWorkshop() end
+        ns.MeterReset()
+    end
+    ns.SampleXP()
     ns.Layout()
     ns.RefreshControls()
     queue()
@@ -124,6 +139,7 @@ local function start()
     for _,e in ipairs(common) do events:RegisterEvent(e) end
     for _,e in ipairs(player) do events:RegisterUnitEvent(e,"player") end
     for _,e in ipairs(both) do events:RegisterUnitEvent(e,"player","target") end
+    events:RegisterUnitEvent("UNIT_COMBAT","target")
     ns.RegisterOptions()
     if not ns.db.welcomed and not InCombatLockdown() then
         ns.Say(ns.L.welcome)
@@ -146,6 +162,21 @@ events:SetScript("OnEvent",function(self,event,unit,second,third)
         return
     end
     if event=="PLAYER_LOGIN" then self:UnregisterEvent(event) return start() end
+    if event=="UNIT_COMBAT" then
+        if ns.db.enabled and ns.Readable(unit) and unit=="target" and ns.Disruption(second) then queue() end
+        return
+    end
+    if event=="PLAYER_XP_UPDATE" or event=="PLAYER_LEVEL_UP" or event=="PLAYER_ENTERING_WORLD" then
+        if event~="PLAYER_XP_UPDATE" or ns.Readable(unit) and unit=="player" then ns.SampleXP() end
+        if event=="PLAYER_XP_UPDATE" then return end
+    end
+    if event=="BAG_UPDATE_DELAYED" then return ns.CheckSupplies() end
+    if event=="PLAYER_TARGET_CHANGED" then ns.PullTargetChanged() end
+    if event=="ADDON_RESTRICTION_STATE_CHANGED" or event=="PLAYER_LEAVING_WORLD" then ns.MeterReset() end
+    if event=="PLAYER_DEAD" or event=="PLAYER_ENTERING_WORLD"
+        or event=="PLAYER_LEAVING_WORLD" or event=="ADDON_RESTRICTION_STATE_CHANGED"
+        or event=="GROUP_ROSTER_UPDATE" then ns.BreakPulls() end
+    if bookEvents[event] and event~="PLAYER_ENTERING_WORLD" then ns.ResetTrials() end
     if event=="ITEM_DATA_LOAD_RESULT" then
         if not ns.Number(unit) or not ns.CompanionItemPending(unit) or InCombatLockdown() then return end
         refresh=true
@@ -153,15 +184,18 @@ events:SetScript("OnEvent",function(self,event,unit,second,third)
         if not ns.db.enabled then return end
         ns.TrackSwing(unit,second)
     elseif event=="NAME_PLATE_UNIT_ADDED" or event=="NAME_PLATE_UNIT_REMOVED" then
-        ns.Plate(event,unit)
-        if not ns.db.autoPack and ns.db.strategy~="aoe" then return end
+        if not ns.Plate(event,unit) or not (ns.db.autoPack or ns.db.strategy=="aoe" or
+            ns.db.mode=="pack" or ns.db.targets>1) then return end
     elseif event=="PARTY_KILL" then
-        ns.RecordKill(unit)
+        ns.RecordKill(unit,second)
         return
     elseif event=="PLAYER_EQUIPMENT_CHANGED" then
         ns.loadout={}
     end
+    if event=="UNIT_ATTACK_SPEED" or event=="PLAYER_EQUIPMENT_CHANGED"
+        or event=="PLAYER_SWING_RANGE_UPDATE" then ns.ClearSwing() ns.ClockReset(event) end
     if event=="PLAYER_LEAVING_WORLD" then
+        if ns.CancelWorkshop then ns.CancelWorkshop() end
         outside=true
         ns.ResetTracking(event)
         ns.CloseControls()
@@ -175,23 +209,27 @@ events:SetScript("OnEvent",function(self,event,unit,second,third)
         ns.EndTarget()
         if event~="PLAYER_TARGET_CHANGED" then pending={} end
         ns.ResetTracking(event)
-        ns.replayStep=nil
+        ns.replayStep,ns.replayFight=nil,nil
         ns.InvalidateBuffs()
         hide()
     end
     if event=="PLAYER_ENTERING_WORLD" then
         outside=false
+        ns.MeterReset()
+        ns.CheckSupplies()
     elseif event=="PLAYER_REGEN_DISABLED" then
+        if ns.CancelWorkshop then ns.CancelWorkshop() end
         ns.ResetTracking(event)
         ns.CloseControls()
         ns.InvalidateBuffs()
-        ns.replayStep=nil
+        ns.replayStep,ns.replayFight=nil,nil
         ns.db.unlocked=false
         ns.Layout()
         hide()
-        if ns.db.enabled then ns.StartFight() end
+        if ns.db.enabled then ns.StartFight() ns.StartPull(GetTime()) end
     elseif event=="PLAYER_REGEN_ENABLED" then
         ns.FinishFight()
+        ns.CheckSupplies()
         ns.CompanionRefresh()
         ns.RegisterOptions()
         ns.InvalidateBuffs()
@@ -200,15 +238,17 @@ events:SetScript("OnEvent",function(self,event,unit,second,third)
         if not InCombatLockdown() then ns.InitMinimap() ns.RefreshControls() end
     elseif event=="UNIT_AURA" then
         if not ns.Readable(unit) then return end
-        ns.InvalidateBuffs(unit)
+        if unit=="player" or unit=="target" then ns.InvalidateBuffs(unit)
+        elseif not ns.last or not ns.last.pack or not ns.TracksPlate(unit) then return end
     elseif event=="SPELL_DATA_LOAD_RESULT" then
         if not ns.SpellLoaded(unit,second) then return end
         refresh=true
     elseif event=="UNIT_SPELLCAST_SUCCEEDED" then
         if not ns.Readable(unit) or unit~="player" or not ns.book then return end
         if not ns.db.enabled then return end
-        if not ns.Number(third) then ns.Success(nil,nil,nil) return end
+        if not ns.Number(third) then ns.PullCast(nil) ns.Success(nil,nil,nil) return end
         local key=ns.book.keys[third]
+        ns.PullCast(key)
         local amount=ns.SpellCost(third)
         ns.ManaSpent(amount)
         ns.Success(key,third,amount)

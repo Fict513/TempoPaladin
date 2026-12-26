@@ -28,7 +28,7 @@ local function idle(fn)
 end
 
 local function number(v)
-    if readable(v) and type(v) == "number" then return v end
+    if readable(v) and type(v)=="number" and v>-math.huge and v<math.huge then return v end
     return nil
 end
 
@@ -173,7 +173,7 @@ local function healthFraction(unit)
     local current=number(get(UnitHealth,unit,false))
     if not current or not (current>0 and current<math.huge) then return end
     local maximum=number(get(UnitHealthMax,unit))
-    if maximum and maximum>=current and maximum<math.huge then return current/maximum,maximum-current end
+    if maximum and maximum>=current and maximum<math.huge then return current/maximum,maximum-current,maximum end
 end
 
 -- The two flags are public. Only read optional animation times if the
@@ -188,6 +188,7 @@ local function ready(id,s,key)
         local rate=number(cd.modRate)
         if start and duration and start>0 and duration>0 and duration<180 and (not rate or rate==1) then
             local at=start+duration
+            if key=="stun" and at>s.now then s.stunEnd=at end
             if at>s.now and (not s.cdEnd or at<s.cdEnd) then
                 s.cdEnd,s.cdSpan,s.cdKey=at,duration,key
             end
@@ -350,6 +351,7 @@ local function check(s,key)
     if not id or not ns.book.icons[key] then return end
     local range=true
     if ns.enemy[key] then range=get(C_Spell.IsSpellInRange,id,"target") end
+    if key=="stun" then s.stunRange=range end
     if key=="strike" and s.melee==nil then s.melee=range end
     s.cool[key]=ready(id,s,key)
     if range~=true or s.cool[key]~=true or not C_Spell.IsSpellUsable then return end
@@ -371,12 +373,15 @@ local function enemyCast(s,now)
         if name then
             local flag,id=b,c
             if i==2 then flag,id=a,b end
-            if not readable(flag) or flag~=false then return end
             local stop=number(ends)
             if stop and stop<=now*1000 then return end
-            s.cast=true
-            s.healing=ns.IsHealingCast(name,number(id))
+            local spellID=number(id)
+            s.castID=spellID
             if stop then s.castEnd=stop/1000 end
+            if not readable(flag) or flag~=false then return end
+            s.cast=true
+            s.healing=ns.IsHealingCast(name,spellID)
+            s.priorityCast=spellID and s.cfg.dangerIDs and s.cfg.dangerIDs[spellID]==true
             return
         end
         fn=UnitChannelInfo
@@ -454,7 +459,7 @@ function ns.Snapshot(judged,hold,buffer)
     local speed=number(get(GetUnitSpeed,"player"))
     if speed then s.moving=speed>0 end
     if s.valid then
-        s.targetHP=healthFraction("target")
+        s.targetHP,s.targetMissing,s.enemyMax=healthFraction("target")
         local class=get(UnitClassification,"target")
         s.elite=class=="elite" or class=="rareelite" or class=="worldboss"
         s.speed=number(get(UnitAttackSpeed,"player"))
@@ -469,9 +474,9 @@ function ns.Snapshot(judged,hold,buffer)
     survival(s)
     s.floor=ns.Reserve(s)
     if not s.valid then return s end
-    if s.cfg.stun~="off" and s.combat and s.known.stun then
+    if s.combat and (s.cfg.stun~="off" and s.known.stun or s.cfg.warnings or s.encounter or s.pull) then
         enemyCast(s,now)
-        if s.cast then check(s,"stun") end
+        if s.cast and s.cfg.stun~="off" then check(s,"stun") end
     end
     if not s.combat then
         if s.hasAura==false then check(s,"devotion") check(s,"retribution") end

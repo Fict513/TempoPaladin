@@ -134,7 +134,7 @@ function ui.spellButton(p,key,x,y,row,slot,selected,action)
     b.caption:SetText(tostring(slot))
 end
 function ui.tab(p,key,index,title)
-    local b=place(button(p),p,12,81+(index-1)*41,142,35)
+    local b=place(button(p),p,12,81+(index-1)*37,142,35)
     b.tab=true
     local stripe=b:CreateTexture(nil,"ARTWORK")
     place(stripe,b,0,0,3,35)

@@ -70,6 +70,28 @@ local function safety(s)
     end
 end
 
+local spenders={judge=true,strike=true,wrath=true,exorcism=true}
+local function preserveNextPull(s,key)
+    if not spenders[key] or not s.cfg.levelMomentum or not s.cfg.adaptiveMana or not s.cfg.swings
+        or s.cfg.reserve==0 or not s.recovery or s.recoveryUsed or s.cfg.strategy=="speed" or s.cfg.strategy=="aoe"
+        or s.pack or s.elite or s.cast or not s.health or s.danger or not s.melee or not s.active or not s.known[s.active]
+        or not s.swingConfirmed or not s.swingEnd or not s.ttk or not s.targetHP or s.targetHP>.22
+        or not s.mana or not s.floor then return end
+    local wait=s.swingEnd-s.now
+    local cost=s.cost[key]
+    if wait<=.05 or wait>.55 or s.ttk>math.min(3.5,s.swingDuration) or not s.left or s.left<=wait
+        or not cost or cost<=0 then return end
+    local extra=math.min(s.maximum*.08,s.recovery.spend*.25)
+    local remainder=s.mana-cost
+    return extra>0 and s.recovery.life>=2 and remainder>=s.floor and remainder<s.floor+extra
+end
+
+function ns.LevelingChoice(s,key,reason)
+    if (reason=="JUDGE" or reason=="STRIKE" or reason=="FINISH" or reason=="EXORCISE")
+        and preserveNextPull(s,key) then return s.active,"NEXT_PULL" end
+    return key,reason
+end
+
 local function preparation(s)
     if s.combat then return end
     local aura=s.cfg.aura
@@ -156,6 +178,7 @@ local function area(s)
     if s.shieldEquipped and s.holyShieldUp==false and available(s,"holyShield") and not saving(s,"holyShield") then
         return "holyShield","BLOCK"
     end
+    if s.nearbyControl then return end
     local count=s.enemies or 3
     local worth=(not s.ttk or s.ttk>=policy(s).area or count>=4)
     local cost=s.cost.consecrate
@@ -178,8 +201,9 @@ function ns.Choose(s)
     local stun=s.cfg.stun
     local pressure=s.lossRate and s.lossRate>=.06 and s.projected and s.projected<=.50
     if s.combat and s.cast and available(s,"stun") and
-        (stun=="all" or stun=="heals" and s.healing or stun=="smart" and (s.healing or pressure)) then
-        return "stun",s.healing and "STOPHEAL" or "STUN"
+        (stun=="all" or stun~="off" and s.priorityCast or stun=="heals" and s.healing
+        or stun=="smart" and (s.healing or pressure)) then
+        return "stun",s.priorityCast and "PRIORITY_CAST" or s.healing and "STOPHEAL" or "STUN"
     end
     local dying=closing(s)
     if not dying and s.targetHP and s.targetHP<=.20 and available(s,"wrath")
@@ -235,10 +259,20 @@ end
 -- Only show a conditional follow-up if both actions are independently
 -- confirmed and affordable together. Never promote a preview on a timer.
 function ns.FollowUp(s,key,reason)
-    if not s.cfg.nextAction or not s.mana or not s.cost[key] then return end
+    if not (s.cfg.nextAction or s.cfg.momentumHUD) or not s.mana or not s.cost[key] then return end
+    if s.cfg.momentumHUD and (not s.combat or not s.valid or not s.targetHP or s.targetHP<=.22
+        or s.ttk and s.ttk<=4 or s.cast or not s.health or s.danger or s.active==nil
+        or not s.left or s.left<=4 or s.pack) then return end
     local candidate
     if reason=="JUDGE" or reason=="AREA" or reason=="BLOCK" then candidate="strike"
     elseif reason=="STRIKE" and s.undeadOrDemon and not s.hold then candidate="exorcism" end
     if candidate and available(s,candidate) and s.cost[candidate] and
-        s.mana-s.cost[key]-s.cost[candidate]>=(s.floor or 0) then return candidate end
+        s.mana-s.cost[key]-s.cost[candidate]>=(s.floor or 0) then
+        if s.cfg.momentumHUD and reason=="JUDGE" and s.undeadOrDemon and not s.hold
+            and available(s,"exorcism") and s.cost.exorcism
+            and s.mana-s.cost[key]-s.cost[candidate]-s.cost.exorcism>=(s.floor or 0) then
+            return candidate,"exorcism"
+        end
+        return candidate
+    end
 end

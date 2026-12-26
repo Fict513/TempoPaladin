@@ -402,6 +402,7 @@ compare=function(t,id,ref,retry)
     if not t.level or not other.minimum then return ns.Say(L.waiting) end
     local need=math.max(other.minimum,other.polearm and 20 or 0)
     if need>t.level then return ns.Say(fmt(L.need,need)) end
+    if ns.WorkshopWeapon then ns.WorkshopWeapon(other) end
     if other.twoHand and t.shield then ns.Say(L.offhand)
     elseif not other.twoHand and t.twoHand then ns.Say(L.frees) end
     if not main or not main.dps or not other.dps then return ns.Say(L.noDPS) end

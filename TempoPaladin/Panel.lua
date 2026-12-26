@@ -43,7 +43,9 @@ function pages.strategy(p)
     toggle(p,"economy",445,295,245,L.economy)
     toggle(p,"rest",185,336,245,L.rest)
     button(p,"timing",445,336,245,L.timing,"timing")
-    text(p,185,383,505,L.targetsTip.." "..L.autoPackTip,"muted",13,78)
+    toggle(p,"levelMomentum",185,379,245,L.levelMomentum)
+    button(p,"momentum",445,379,245,L.levelingReport,"momentum")
+    text(p,185,420,505,L.targetsTip,"muted",13,45)
 end
 function pages.rotation(p)
     modes(p,125)
@@ -80,8 +82,9 @@ function pages.appearance(p)
     for i,key in ipairs({"resources","timers","motion","highlights","contrast","swingTimer","reserveMarker","echoMeter","nextAction","cooldowns"}) do
         toggle(p,key,185+((i-1)%2)*260,253+math.floor((i-1)/2)*36,245,L[key])
     end
-    button(p,"preview",185,438,245,L.preview,"preview next")
-    toggleLock(p,445,438,245)
+    toggle(p,"momentumHUD",185,433,245,L.momentumHUD)
+    button(p,"preview",445,433,118,L.preview,"preview next")
+    toggleLock(p,572,433,118)
 end
 
 local function profileAction(p,action)
@@ -150,23 +153,39 @@ function pages.insights(p)
         text(p,185,246,505,ns.EconomyText(f),"gold",13,30)
         text(p,185,276,505,ns.EfficiencyText(f),"white",13,42)
         text(p,185,321,505,ns.Coaching(f),"muted",14,54)
-        button(p,"coachme",185,376,505,L.coachme,"coachme")
     else text(p,185,227,505,L.empty,"muted") end
-    button(p,"session",185,416,245,L.session,"session")
-    button(p,"replay",445,416,245,L.replay,"panel replay")
+    for i,row in ipairs({{"coachme","coachme"},{"momentum","levelingReport"},{"xp","xpReport"},
+        {"trials","trialsReport"},{"scores","scoreReport"},{"supplies","supplyReport"},
+        {"session","session"},{"replay","replay","panel replay"}}) do
+        button(p,row[1],185+(i-1)%4*129,374+math.floor((i-1)/4)*40,118,L[row[2]],row[3] or row[1])
+    end
 end
 function pages.replay(p)
     p.reviewing=true
-    local rows=ns.history[1] and ns.history[1].rows
-    if not rows or #rows==0 then return text(p,185,141,505,L.noRows,"muted") end
-    heading(p,129,L.recent)
+    local index=ns.replayFight or 1
+    local fight=ns.history[index]
+    local rows=fight and fight.rows
+    if not fight then return text(p,185,141,505,L.noRows,"muted") end
+    heading(p,129,("Fight %d / %d    ·    %.1fs"):format(index,#ns.history,fight.duration),260)
+    for i,delta in ipairs({1,-1}) do
+        local k=index+delta
+        while ns.history[k] and #ns.history[k].rows==0 do k=k+delta end
+        if ns.history[k] then
+            button(p,"fight"..i,460+115*(i-1),125,110,i==1 and "Older" or "Newer","scrub "..k.." 1")
+        end
+    end
+    if #rows==0 then return text(p,185,195,505,L.noRows,"muted") end
     for i,row in ipairs(rows) do
         ui.spellButton(p,"step"..i,185+(i-1)*64,180,row,i,ns.replayStep==i,"replay "..i)
     end
     local row=rows[ns.replayStep or #rows]
     text(p,185,260,505,row.spell.."     +"..string.format("%.1fs",row.time),"gold",17)
     text(p,185,293,505,L.details[row.reason],"white",14,54)
-    text(p,185,352,505,L.replayNote,"muted",14,48)
+    local hp=row.targetHP and ("Target %.0f%%"):format(100*row.targetHP) or "Target —"
+    local player=row.health and ("Health %.0f%%"):format(100*row.health) or "Health —"
+    local mana=row.mana and ("Mana %.0f%%"):format(100*row.mana/row.maximum) or "Mana —"
+    text(p,185,352,505,hp.."   ·   "..player.."   ·   "..mana,"muted",14,28)
+    text(p,185,383,505,"Select a step to see its icon on the locked HUD.","muted",13,23)
     button(p,"stop",185,415,245,L.stopReplay,"replay off")
     button(p,"why",445,415,245,L.explain,"replay "..(ns.replayStep or #rows))
 end
@@ -232,7 +251,9 @@ local function create()
     p.version=C_AddOns and C_AddOns.GetAddOnMetadata and C_AddOns.GetAddOnMetadata("TempoPaladin","Version")
     local art=p:CreateTexture(nil,"BACKGROUND")
     art:SetAllPoints(p)
-    art:SetTexture("Interface\\AddOns\\TempoPaladin\\Media\\Panel.tga")
+    if art:SetTexture("Interface\\AddOns\\TempoPaladin\\Media\\PanelGilded.tga")==false then
+        art:SetTexture("Interface\\AddOns\\TempoPaladin\\Media\\Panel.tga")
+    end
     p:SetMovable(true)
     p:RegisterForDrag("LeftButton")
     p:SetScript("OnDragStart",function()
@@ -278,9 +299,10 @@ function ns.RefreshPanel()
     button(p,"close",667,15,32,"X",function() p:Hide() end,false,"gold")
     text(p,24,456,125,"WoW Forever","muted",13)
     for i,title in ipairs(L.panelTabs) do
-        local active=p.page==title:lower()
+        local tool=ns.StudioTitle(p.page)
+        local active=p.page==title:lower() or title=="Cadence" and tool~=nil
         p.tabs[title:lower()].update(active)
-        if active then text(p,184,77,350,title,"white",22,36) end
+        if active then text(p,184,77,350,tool or title,"white",22,36) end
     end
     ui.enabled(p,546,80,144)
     if p.page~="profiles" then p.nameBox:ClearFocus() p.nameBox:Hide() end

@@ -2,6 +2,8 @@ local _,ns=...
 local L=ns.L
 local fight
 local history={}
+local score={casts=0,matched=0,provided=0,checked=0,agree=0}
+local attack={JUDGE=true,STRIKE=true,EXORCISE=true,FINISH=true,MARK=true,EXTEND=true,AREA=true}
 ns.history=history
 local function pct(n,d)
     if not n or not d or d<=0 then return "—" end
@@ -17,14 +19,30 @@ function ns.StartFight()
         judges=0,strikes=0,heals=0,rows={}}
 end
 function ns.CancelFight() fight=nil end
-function ns.RecordKill(attacker)
+function ns.RecordKill(attacker,target)
     if not fight or not ns.Readable(attacker) or type(attacker)~="string" or attacker=="" then return end
     if not C_Secrets or ns.GetPublic(C_Secrets.ShouldUnitIdentityBeSecret,"player")~=false then return end
     -- No identities are retained or printed. Party members' kills do not count.
-    if ns.GetPublic(UnitGUID,"player")==attacker then fight.kills=fight.kills+1 end
+    if ns.GetPublic(UnitGUID,"player")==attacker then
+        fight.kills=fight.kills+1
+        ns.MatchPullKill(target)
+    end
 end
 function ns.Success(key,id,amount)
     if not fight then return end
+    fight.forecast=nil
+    if fight.cue and (key=="judge" or key=="strike" or key=="exorcism" or key=="wrath" or
+        key=="consecrate" or key=="cleave") then
+        score.casts=score.casts+1
+        if id==fight.cue then
+            score.matched=score.matched+1
+            if fight.follow then
+                score.provided=score.provided+1
+                fight.forecast={key=fight.follow,after=GetTime()+.35,untilTime=GetTime()+3}
+            end
+        end
+        fight.cue,fight.follow=nil,nil
+    end
     if amount then fight.spent=fight.spent+amount else fight.partial=true end
     if key=="judge" then
         fight.judges=fight.judges+1
@@ -44,7 +62,14 @@ local function endOpportunity(now)
     fight.opportunity=nil
 end
 function ns.EndTarget()
-    if fight then endOpportunity(GetTime()) end
+    if fight then
+        endOpportunity(GetTime())
+        fight.cue,fight.follow,fight.forecast=nil,nil,nil
+    end
+end
+
+function ns.ScoreText()
+    return L.cueScore:format(score.matched,score.casts,score.provided,score.matched,score.agree,score.checked)
 end
 
 local function closeInterval(now)
@@ -68,10 +93,21 @@ function ns.Observe(s,key,reason,now)
     else endOpportunity(now) end
     if s.mana then fight.low=math.min(fight.low or 1,s.mana/s.maximum) end
     local id,texture,spell=ns.Resolve(s,key)
+    fight.cue,fight.follow=nil,nil
+    if id and attack[reason] and s.valid then fight.cue,fight.follow=id,s.nextKey end
+    local forecast=fight.forecast
+    if forecast then
+        if not s.valid or now>forecast.untilTime or s.cast or s.danger then fight.forecast=nil
+        elseif now>=forecast.after and fight.cue then
+            score.checked=score.checked+1
+            if forecast.key==key then score.agree=score.agree+1 end
+            fight.forecast=nil
+        end
+    end
     if id and texture and (id~=fight.prev or reason~=fight.reason or s.cfg.mode~=fight.prevMode) then
         local rows=fight.rows
         if #rows==8 then table.remove(rows,1) end
-        rows[#rows+1]={time=now-fight.start,reason=reason,spell=spell,
+        rows[#rows+1]={time=now-fight.start,reason=reason,spell=spell,targetHP=s.targetHP,health=s.health,
             texture=texture,floor=s.floor,commandStacks=s.commandStacks,righteousStacks=s.righteousStacks,mana=s.mana,maximum=s.maximum,left=s.left,span=s.span,mode=s.cfg.mode}
     end
     fight.prev,fight.reason,fight.prevMode=id,reason,s.cfg.mode
@@ -123,10 +159,11 @@ function ns.FinishFight()
     local f=fight
     fight=nil
     f.duration=now-f.start
+    ns.FinishPull(f)
+    ns.MeterFinish(f.cadence,f.duration)
     if f.duration<=0 then return end
-    if history[1] then history[1].rows=nil end
     table.insert(history,1,f)
-    history[11]=nil
+    history[101]=nil
     if ns.db.summary then ns.Say(ns.FightText(f)) end
     if ns.db.coach then
         local tip=ns.Personal()
@@ -134,14 +171,27 @@ function ns.FinishFight()
     end
 end
 
+function ns.Scrub(arg)
+    if InCombatLockdown() then return ns.Say(L.COMBAT) end
+    local f,step=arg:match("^(%d+)%s*(%d*)$")
+    if arg=="" then f,step="1","1" end
+    f,step=tonumber(f),step=="" and 1 or tonumber(step)
+    local fight=history[f]
+    if not fight or not fight.rows[step] then return ns.Say("/tpal scrub FIGHT STEP  ·  1 is the latest fight.") end
+    if not ns.db.enabled or ns.db.unlocked then return ns.Say(L.lockFirst) end
+    ns.replayFight=f
+    ns.ReplayCommand(tostring(step))
+    ns.OpenPanel("replay")
+end
 function ns.ReplayCommand(arg)
     if InCombatLockdown() then return ns.Say(L.COMBAT) end
     if arg=="off" then
-        ns.replayStep=nil
+        ns.replayStep,ns.replayFight=nil,nil
         return ns.SettingsChanged()
     end
     if not ns.db.enabled or ns.db.unlocked then return ns.Say(L.lockFirst) end
-    local rows=history[1] and history[1].rows
+    local selected=history[ns.replayFight or 1]
+    local rows=selected and selected.rows
     if not rows or #rows==0 then return ns.Say(L.noRows) end
     local i=tonumber(arg)
     if arg=="" or arg=="next" then i=(ns.replayStep or 0)%#rows+1 end
@@ -168,8 +218,11 @@ end
 function ns.Report(cmd)
     local say=ns.Say
     if cmd=="why" or cmd=="explain" then
+        if not ns.replayStep and not ns.db.unlocked and ns.last and ns.last.personal then
+            return say("Cadence favors Holy Strike first on comparable solo pulls. /tpal cadence list shows the evidence.")
+        end
         local reason=ns.reason
-        if ns.replayStep then reason=history[1].rows[ns.replayStep].reason
+        if ns.replayStep then reason=history[ns.replayFight or 1].rows[ns.replayStep].reason
         elseif ns.db.unlocked then reason="TEST" end
         return say(L.details[reason] or L.details.IDLE)
     end
@@ -190,6 +243,8 @@ function ns.Report(cmd)
     if cmd=="check" then
         local version,build,_,interface=GetBuildInfo()
         say(string.format(L.build,version,build,interface))
+        local addon=C_AddOns and ns.GetPublic(C_AddOns.GetAddOnMetadata,"TempoPaladin","Version")
+        if type(addon)=="string" then say(L.loaded:format(addon)) end
         say(ns.Status())
         for _,k in ipairs(ns.spells) do
             if ns.book.known[k] then say(string.format(L.rank,label(k),ns.book.known[k],ns.book.icons[k] or "?")) end
@@ -200,8 +255,8 @@ function ns.Report(cmd)
     if not history[1] then return say(L.empty) end
     if cmd=="session" then
         local totals={duration=0,kills=0,spent=0}
-        for _,f in ipairs(history) do
-            say(ns.FightText(f).."   ·   "..ns.EconomyText(f))
+        for i,f in ipairs(history) do
+            if i<=10 then say(ns.FightText(f).."   ·   "..ns.EconomyText(f)) end
             if f.kills>0 then
                 totals.duration=totals.duration+f.duration
                 totals.kills=totals.kills+f.kills
@@ -209,7 +264,7 @@ function ns.Report(cmd)
                 totals.partial=totals.partial or f.partial
             end
         end
-        say(ns.EconomyText(totals))
+        say(("Session · %d fights · "):format(#history)..ns.EconomyText(totals))
         say(ns.Personal())
     else
         local f=history[1]
