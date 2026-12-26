@@ -17,6 +17,7 @@ end
 -- English fallback. Spell and item labels come from the client when available.
 local L={
     training="Level %d   ·   Trainer checklist",
+    rankHint="Level %d   ·   Check your trainer for %s.   /tpal training",
     learn="Learn",upgrade="Upgrade",upcoming="Next at %d",rank="%s R%d",ranks="%s R%d–%d",
     checked="No missing ranks confirmed for this level.",
     partial="Some ranks could not be checked. Verify them in your spellbook.",
@@ -92,8 +93,7 @@ local syllabus={
     {"greaterKings",{60},{25898}},
 }
 
--- Only explicit reports scan the extended syllabus. Require a readable
--- negative result before treating a missing rank as an actual training gap.
+-- Require a readable negative result before treating a missing rank as a training gap.
 local function rankOf(key,ids)
     local base=ns.book.order[key]
     for i=#ids,1,-1 do
@@ -114,6 +114,37 @@ local function rankOf(key,ids)
         end
     end
     return 0
+end
+-- The level event can arrive during combat and before the spellbook
+-- refresh. Show one short line after both have settled.
+local pendingLevel,notified
+function ns.QueueTraining(level)
+    if ns.db.automatic and ns.db.enabled and number(level) and level>1 and level<=60 and
+        level==math.floor(level) and level~=notified then pendingLevel=level end
+end
+function ns.TrainingHint()
+    if not pendingLevel then return end
+    if not ns.db.automatic or not ns.db.enabled then pendingLevel=nil return end
+    if InCombatLockdown() then return end
+    local level,rows=pendingLevel,{}
+    notified,pendingLevel=level,nil
+    for _,row in ipairs(syllabus) do
+        local key,levels,extra,gate=row[1],row[2],row[3],row[4]
+        for i,at in ipairs(levels) do
+            if at==level then
+                local ids=ns.ranks[key] or extra
+                local rank=key=="righteous" and i-1 or i
+                local known=rankOf(key,ids)
+                if known and known<rank and (not gate or known>0) then
+                    local name=text(get(C_Spell and C_Spell.GetSpellName,ids[i]))
+                    if name then rows[#rows+1]=fmt(L.rank,name,rank) end
+                end
+                break
+            end
+        end
+        if #rows==3 then break end
+    end
+    if #rows>0 then ns.Say(fmt(L.rankHint,level,table.concat(rows,", "))) end
 end
 local function printRows(title,rows)
     for i=1,#rows,3 do

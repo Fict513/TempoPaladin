@@ -460,7 +460,11 @@ function ns.Render(s,key,reason)
     end
     local _,texture,caption=ns.Resolve(s,key)
     if passive[reason] then caption=L.passive end
-    local heading=L[reason].."  ·  "..(s.personal and "Cadence" or L[s.pack and "pack" or s.cfg.mode])
+    local context=L[s.pack and "pack" or s.cfg.mode]
+    if s.cfg.automatic then
+        context=L.auto.." "..(s.cfg.mode=="level" and s.cfg.strategy=="sustain" and L.sustain or context)
+    end
+    local heading=L[reason].."  ·  "..(s.personal and "Cadence" or context)
     paint(s,texture,reason,heading,caption)
 end
 local preview=1
@@ -479,6 +483,8 @@ function ns.Preview()
     paint({},nil,"TEST",L.TEST,L.noSpells,L.drag,true)
 end
 function ns.RenderReplay(row,index,count)
+    local context=L[row.mode]
+    if row.automatic then context=L.auto.." "..context.." / "..L[row.strategy] end
     paint(row,row.texture,row.reason,L.replay.."  "..index.."/"..count.."  ·  "..L[row.reason],
-        row.spell,string.format("+%.1fs  ·  %s",row.time,L[row.mode]),true)
+        row.spell,string.format("+%.1fs  ·  %s",row.time,context),true)
 end

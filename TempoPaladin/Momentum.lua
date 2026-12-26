@@ -79,6 +79,7 @@ local function firstSample(s)
     local playerLevel=ns.Number(get(UnitLevel,"player"))
     if not family or not level or level<=0 or not playerLevel or playerLevel<1 then return end
     local trial=table.concat({family,level,playerLevel,s.cfg.seal,s.cfg.targets},":")
+    if s.cfg.automatic then trial=trial..":auto" end
     return guid,trial..":"..s.cfg.strategy,trial,family,level,playerLevel
 end
 
@@ -248,7 +249,8 @@ function ns.SuppliesText()
 end
 
 function ns.CheckSupplies()
-    if InCombatLockdown() or not ns.db.enabled or not ns.db.supplies or ns.db.mode~="level" then return end
+    if InCombatLockdown() or not ns.db.enabled or not ns.db.supplies or
+        (not ns.db.automatic and ns.db.mode~="level") then return end
     local message,count=ns.SuppliesText()
     if count==0 and ns.warnedDrink~=ns.db.drinkItem then
         ns.warnedDrink=ns.db.drinkItem

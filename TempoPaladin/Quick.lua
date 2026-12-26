@@ -13,9 +13,9 @@ function ns.DrawQuick()
         local name=L[key]
         if key=="hold" then name=ns.hold and L.holdOn or L.holdOff end
         ui.button(p,key,12+(i-1)%2*127,88+math.floor((i-1)/2)*38,121,name,
-            key,db.mode==key or (key=="hold" and ns.hold),nil,L[key.."Tip"])
+            key,not db.automatic and db.mode==key or (key=="hold" and ns.hold),nil,L[key.."Tip"])
     end
-    ui.button(p,"strategy",12,164,248,L.strategy.."   "..L[db.strategy],ui.cycle("strategy",ns.choices.strategy),false,nil,L.strategyTip)
+    ui.button(p,"strategy",12,164,248,L.strategy.."   "..(db.automatic and L.auto or L[db.strategy]),ui.cycle("strategy",ns.choices.strategy),false,nil,L.strategyTip)
     ui.toggle(p,"survival",12,202,248,L.survival)
     ui.button(p,"stun",12,240,248,L.stun.."   "..L[db.stun],ui.cycle("stun",ns.choices.stun),false,nil,L.stunTip)
     ui.rect(p,12,284,248,1,"line")

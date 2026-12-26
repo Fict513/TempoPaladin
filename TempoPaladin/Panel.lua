@@ -12,14 +12,17 @@ local function toggleLock(p,x,y,w)
     button(p,"lock",x,y,w,locked and L.unlocked or L.lock,locked and "unlock" or "lock")
 end
 local function modes(p,y)
+    button(p,"automatic",185,y,119,L.automatic,function()
+        ns.SetOption("automatic",not ns.db.automatic)
+    end,ns.db.automatic,nil,L.automaticTip)
     for i,k in ipairs(ns.choices.mode) do
-        button(p,k,185+(i-1)*172,y,161,L[k],k,ns.db.mode==k,nil,L[k.."Tip"])
+        button(p,k,185+i*129,y,119,L[k],k,not ns.db.automatic and ns.db.mode==k,nil,L[k.."Tip"])
     end
 end
 
 function pages.overview(p)
     modes(p,129)
-    text(p,185,170,505,L[ns.db.strategy].."   ·   "..L[ns.db.strategy.."Tip"],"muted",14,38)
+    text(p,185,170,505,ns.db.automatic and L.autoGuide or L[ns.db.strategy].."   ·   "..L[ns.db.strategy.."Tip"],"muted",14,38)
     heading(p,212,L.loadout)
     local icon=ns.book.icons.strike or ns.book.icons.righteous or ns.book.icons.judge
     if icon then ui.icon(p,192,257,68,icon) end
@@ -34,11 +37,12 @@ end
 function pages.strategy(p)
     local cfg=ns.db
     for i,k in ipairs(ns.choices.strategy) do
-        button(p,k,185+((i-1)%2)*260,126+math.floor((i-1)/2)*39,245,L[k],"strategy "..k,cfg.strategy==k,nil,L[k.."Tip"])
+        button(p,k,185+((i-1)%2)*260,126+math.floor((i-1)/2)*39,245,L[k],"strategy "..k,not cfg.automatic and cfg.strategy==k,nil,L[k.."Tip"])
     end
-    text(p,185,202,505,L[cfg.strategy.."Tip"],"muted",14,46)
+    text(p,185,202,505,cfg.automatic and L.autoGuide or L[cfg.strategy.."Tip"],"muted",14,46)
     ui.step(p,"targets",185,254,245,L.targets,1)
-    toggle(p,"autoPack",445,254,245,L.autoPack)
+    if cfg.automatic then toggle(p,"automatic",445,254,245,L.automatic)
+    else toggle(p,"autoPack",445,254,245,L.autoPack) end
     toggle(p,"adaptiveMana",185,295,245,L.adaptiveMana)
     toggle(p,"economy",445,295,245,L.economy)
     toggle(p,"rest",185,336,245,L.rest)

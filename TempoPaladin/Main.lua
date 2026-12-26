@@ -16,7 +16,7 @@ local common={
     "SPELL_UPDATE_COOLDOWN","SPELL_UPDATE_USABLE","SPELL_RANGE_CHECK_UPDATE","SPELL_DATA_LOAD_RESULT",
     "ADDON_RESTRICTION_STATE_CHANGED","UI_SCALE_CHANGED",
     "PLAYER_SWING","NAME_PLATE_UNIT_ADDED","NAME_PLATE_UNIT_REMOVED","PARTY_KILL","ITEM_DATA_LOAD_RESULT",
-    "PLAYER_XP_UPDATE","GROUP_ROSTER_UPDATE","BAG_UPDATE_DELAYED","UNIT_AURA",
+    "PLAYER_XP_UPDATE","GROUP_ROSTER_UPDATE","BAG_UPDATE_DELAYED","UNIT_AURA","UNIT_THREAT_SITUATION_UPDATE",
 }
 local player={"UNIT_POWER_UPDATE","UNIT_MAXPOWER","UNIT_DISPLAYPOWER",
     "UNIT_SPELLCAST_SUCCEEDED","UNIT_SPELLCAST_FAILED_QUIET","UNIT_ATTACK_SPEED"}
@@ -62,6 +62,7 @@ update=function()
         if not InCombatLockdown() then ns.CompanionRefresh() end
         ns.RefreshControls()
     end
+    ns.TrainingHint()
     if not ns.db.enabled then return hide() end
     if ns.db.unlocked and not InCombatLockdown() then return ns.Preview() end
     if ns.replayStep and not InCombatLockdown() then return end
@@ -95,6 +96,8 @@ update=function()
     ns.Render(s,key,reason)
     if s.expires then consider(s.expires-ns.db.refresh) consider(s.expires) end
     consider(s.castEnd)
+    consider(s.sealCheck)
+    consider(s.packCheckAt)
     consider(s.responseAt) consider(s.quiet) consider(s.recheck)
     consider(s.personalEnd)
     consider(s.markEnd) consider(s.forbearanceEnd) consider(s.holyShieldEnd)
@@ -109,6 +112,7 @@ end
 
 function ns.SettingsChanged()
     if not started then return end
+    ns.ResetAutomatic()
     ns.replayStep,ns.replayFight=nil,nil
     ns.BreakPulls()
     ns.EndTarget()
@@ -167,6 +171,7 @@ events:SetScript("OnEvent",function(self,event,unit,second,third)
         return
     end
     if event=="PLAYER_XP_UPDATE" or event=="PLAYER_LEVEL_UP" or event=="PLAYER_ENTERING_WORLD" then
+        if event=="PLAYER_LEVEL_UP" then ns.QueueTraining(unit) end
         if event~="PLAYER_XP_UPDATE" or ns.Readable(unit) and unit=="player" then ns.SampleXP() end
         if event=="PLAYER_XP_UPDATE" then return end
     end
@@ -184,12 +189,16 @@ events:SetScript("OnEvent",function(self,event,unit,second,third)
         if not ns.db.enabled then return end
         ns.TrackSwing(unit,second)
     elseif event=="NAME_PLATE_UNIT_ADDED" or event=="NAME_PLATE_UNIT_REMOVED" then
-        if not ns.Plate(event,unit) or not (ns.db.autoPack or ns.db.strategy=="aoe" or
+        if not ns.Plate(event,unit) or not (ns.db.automatic or ns.db.autoPack or ns.db.strategy=="aoe" or
             ns.db.mode=="pack" or ns.db.targets>1) then return end
+    elseif event=="UNIT_THREAT_SITUATION_UPDATE" then
+        if not ns.db.automatic or not InCombatLockdown() or not ns.Readable(unit) or
+            (unit~="player" and unit~="target" and not ns.TracksPlate(unit)) then return end
     elseif event=="PARTY_KILL" then
         ns.RecordKill(unit,second)
         return
     elseif event=="PLAYER_EQUIPMENT_CHANGED" then
+        ns.ResetAutomatic()
         ns.loadout={}
     end
     if event=="UNIT_ATTACK_SPEED" or event=="PLAYER_EQUIPMENT_CHANGED"
@@ -239,15 +248,16 @@ events:SetScript("OnEvent",function(self,event,unit,second,third)
     elseif event=="UNIT_AURA" then
         if not ns.Readable(unit) then return end
         if unit=="player" or unit=="target" then ns.InvalidateBuffs(unit)
-        elseif not ns.last or not ns.last.pack or not ns.TracksPlate(unit) then return end
+        elseif not ns.last or not (ns.last.pack or ns.last.areaBlocked) or not ns.TracksPlate(unit) then return end
     elseif event=="SPELL_DATA_LOAD_RESULT" then
         if not ns.SpellLoaded(unit,second) then return end
         refresh=true
     elseif event=="UNIT_SPELLCAST_SUCCEEDED" then
         if not ns.Readable(unit) or unit~="player" or not ns.book then return end
         if not ns.db.enabled then return end
-        if not ns.Number(third) then ns.PullCast(nil) ns.Success(nil,nil,nil) return end
+        if not ns.Number(third) then ns.AutoSealCast(nil) ns.PullCast(nil) ns.Success(nil,nil,nil) return end
         local key=ns.book.keys[third]
+        ns.AutoSealCast(key)
         ns.PullCast(key)
         local amount=ns.SpellCost(third)
         ns.ManaSpent(amount)

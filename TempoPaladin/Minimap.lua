@@ -43,7 +43,8 @@ local function tooltip(button)
     local cfg=ns.db
     GameTooltip:SetOwner(button,"ANCHOR_LEFT")
     GameTooltip:AddLine("TempoPaladin",1,.8,.45)
-    GameTooltip:AddLine(L[cfg.strategy].."  /  "..L[cfg.mode].."  /  "..L[cfg.seal],1,.95,.85)
+    if cfg.automatic then GameTooltip:AddLine(ns.AutoStatus(),1,.95,.85,true)
+    else GameTooltip:AddLine(L[cfg.strategy].."  /  "..L[cfg.mode].."  /  "..L[cfg.seal],1,.95,.85) end
     if ns.hold then GameTooltip:AddLine(L.holding,1,.8,.45) end
     GameTooltip:AddLine(cfg.enabled and L.hudOn or L.hudOff,cfg.enabled and .5 or 1,.85,.6)
     if InCombatLockdown() then

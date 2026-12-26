@@ -104,12 +104,21 @@ end
 local function damageSeal(s)
     local choice=s.cfg.seal
     if choice=="auto" then
-        if s.active=="command" or s.active=="righteous" then return s.active end
-        choice=s.speed and s.speed>=3.4 and s.twoHand~=false and "command" or "righteous"
+        local current=s.active=="command" or s.active=="righteous"
+        if s.cfg.automatic then
+            -- Never waste an active seal after a weapon swap. Re-evaluate
+            -- at refresh time with confirmed gear and respect Echo cycling.
+            if current and (s.cfg.echo or s.hold or not s.left or s.left>s.cfg.refresh
+                or s.twoHand==nil or s.twoHand and not s.speed) then return s.active end
+            choice=s.twoHand and s.speed and s.speed>=3.4 and "command" or "righteous"
+        else
+            if current then return s.active end
+            choice=s.speed and s.speed>=3.4 and s.twoHand~=false and "command" or "righteous"
+        end
     end
     if s.known[choice] then return choice end
     if s.known.righteous then return "righteous" end
-    if s.known.command then return "command" end
+    if s.known.command and (not s.cfg.automatic or s.twoHand or s.cfg.seal~="auto") then return "command" end
 end
 
 local function support(s)
@@ -129,6 +138,11 @@ end
 -- Restrict live spell queries to candidates for this particular pull.
 function ns.CheckSeals(s,check)
     if s.active==nil or s.cfg.seal=="manual" or closing(s) then return end
+    if s.resumeDamage then
+        local preferred=damageSeal(s)
+        if preferred then check(s,preferred) end
+        return
+    end
     if s.cfg.seal=="auto" and s.active and s.active~="righteous"
         and s.active~="command" and s.active~="crusader" then return end
     local utility=support(s)
@@ -146,6 +160,11 @@ end
 
 local function sealPlan(s)
     if s.active==nil or s.cfg.seal=="manual" then return end
+    if s.resumeDamage then
+        local preferred=damageSeal(s)
+        if preferred and s.cost[preferred] and not saving(s,preferred) then return preferred,"SEAL" end
+        return
+    end
     local utility,why=support(s)
     if available(s,utility) and not saving(s,utility) then return utility,why end
     if s.cfg.seal=="auto" and s.active and s.active~="righteous"
@@ -207,7 +226,7 @@ function ns.Choose(s)
     end
     local dying=closing(s)
     if not dying and s.targetHP and s.targetHP<=.20 and available(s,"wrath")
-        and (s.moving==false or s.instantWrath) and not (s.melee and saving(s,"wrath")) then
+        and (s.moving==false or s.instantWrath) and not ((s.melee or s.cfg.automatic) and saving(s,"wrath")) then
         return "wrath","FINISH"
     end
     if not dying then

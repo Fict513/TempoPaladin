@@ -1,14 +1,37 @@
-# TempoPaladin 16.0.0 · Cadence
+# TempoPaladin 16.1.0 · Auto leveling
 
 **WoW Forever · Paladin leveling from 1 to 60 · Interface 16001**
 
-[Illustrated setup](README.md) · [Download the ZIP](https://github.com/Fict513/TempoPaladin/releases/download/v16.0.0/TempoPaladin-16.0.0-WoW-Forever.zip)
+[📦 Download 16.1.0](https://github.com/Fict513/TempoPaladin/releases/download/v16.1.0/TempoPaladin-16.1.0-WoW-Forever.zip) · [Illustrated setup](README.md) · [First pull](#first-pull) · [Leveling decisions](#leveling-decisions) · [Previous version](https://github.com/Fict513/TempoPaladin/releases/tag/v16.0.0)
 
 TempoPaladin shows the next action to consider. You choose the target and press every ability yourself. The controls are in English. Your client supplies the spell names and icons.
 
+## ⚡ Start Auto leveling
+
+1. Close WoW. Move your previous TempoPaladin folder outside AddOns and keep it as a backup. Extract the ZIP into `_forever_\Interface\AddOns`. Check for a single `TempoPaladin\TempoPaladin.toc` inside AddOns.
+2. Enable TempoPaladin at character selection and log in on a Paladin. **Upgrading?** Type `/tpal auto on` once per Paladin. Repeat this after loading a profile saved before 16.1. New characters with no saved settings start with Auto enabled.
+3. Target a hostile NPC. Try `/tpal auto` to see the current plan or `/tpal why` to learn why a spell is showing. Click **Auto leveling** in `/tpal` to toggle it.
+
+![Simulated Overview panel with Auto leveling selected](pictures/overview.png)
+
+*Offline panel preview with example spell art. The game supplies your spell icons.*
+
+| What happens | What Auto does |
+| --- | --- |
+| You pull a regular enemy | Starts with Balanced. An elite can still get a longer opener. A confirmed boss or world boss switches to Boss advice. |
+| More enemies join | Looks for two confirmed attackers with a shield or three otherwise. For detection, show enemy nameplates and use `/tpal targets auto`. |
+| Mana or health drops | Switches to Sustain at 35% mana or 55% projected health by default. During that pull, the corresponding recovery thresholds are 50% and 70%. Higher reserve and heal settings raise the thresholds. Turning self-care off disables the health trigger. |
+| You change weapons | Rechecks the weapon when choosing or refreshing a damage seal. A confirmed slow two-hander favors Command. Your current damage seal stays in use until refresh. |
+| You follow a Light or Wisdom prompt | After at least four seconds, Auto can suggest a return to a damage seal on the same pull once you recover. A utility seal you chose independently stays yours to manage. |
+| You gain a level | Shows one short trainer reminder with up to three new spells or upgrades when available. It waits for combat to finish. Use `/tpal training` for the full checklist. |
+
+**Take control.** Use `/tpal auto off` to return to your saved fight type and strategy. Picking a fight type or strategy yourself also turns Auto off. A numeric target count overrides detection until you use `/tpal targets auto`. Your seal preference, survival settings, Hold and mana floor still apply.
+
+**Check the pull.** Auto skips detected pack advice if threat, range or crowd control is unclear on nearby tracked enemies. It cannot see every enemy or recognize every control effect. Check before using an area attack. A manually specified pack is your call.
+
 ## Cadence for solo leveling
 
-Start with `/tpal start balanced`, then type `/tpal cadence shadow` to compare your manual choices while the normal icon stays in place. Use `/tpal cadence` between pulls to inspect the comparison. Select **Live advice** only if you want Cadence to change the recommended opener. You can keep using the ordinary rotation at every level.
+Type `/tpal cadence shadow` to compare your manual choices while the normal icon stays in place. Use `/tpal cadence` between pulls to inspect the comparison. Select **Live advice** only if you want Cadence to change the recommended opener. Auto leveling leaves your Cadence setting alone. Pulls that change strategy or fight type are excluded from comparisons.
 
 ![Cadence controls in a simulated session](pictures/cadence.png)
 
@@ -40,7 +63,7 @@ The model uses learned attacks, base weapon and seal estimates, full starting ma
 
 | Command | What it does |
 | --- | --- |
-| `/tpal start` | Selects Balanced Leveling. Add `speed`, `sustain` or `aoe` to choose a strategy. |
+| `/tpal start` | Switches off Auto and selects Balanced Leveling. Add `speed`, `sustain` or `aoe` to choose a manual strategy. |
 | `/tpal dashboard` | Opens Insights with leveling, XP, trial, cue score and drink reports. |
 | `/tpal momentum` | Separates confirmed solo outdoor kill time from time until the next comparable pull. |
 | `/tpal trials` | Compares observed time, nominal mana and complete pull cycles on the last comparable enemy type. Each strategy needs three eligible kills to appear. |
@@ -58,15 +81,16 @@ Route windows and fight replays last for this session. The personal playbook des
 
 ## First pull
 
-1. Close WoW. If upgrading, keep a backup of your existing TempoPaladin folder outside AddOns. Extract the new ZIP into `_forever_\Interface\AddOns`. Check that the file is at `AddOns\TempoPaladin\TempoPaladin.toc`. TempoRogue can stay in place.
-2. Enable the addon and log in on a Paladin. Use `/tpal check` to compare learned ranks and icon IDs with the spellbook. Then try `/tpal training`.
-3. Open `/tpal` or left-click the gold hammer. Start with **Balanced** and **Leveling**. Use `/tpal unlock` to drag the preview, then `/tpal lock`. Combat locks the HUD automatically. Right-click the hammer for quick settings or Shift-click to toggle the HUD.
-4. Target a living hostile NPC. Prepare an aura, blessing and seal as prompted. Start auto-attacking. A dim seal means **keep swinging**. Refresh or swap only when the heading says so. Select yourself for a self-heal or dispel when needed.
-5. Try `/tpal why` for the current decision and `/tpal timing` for target life, health loss, enemies, reserves and timers. A dash or question mark means a value is unavailable. Use `/tpal restrictions` if the HUD goes blank.
+1. Use `/tpal check` to compare learned ranks and icon IDs with the spellbook.
+2. Open `/tpal` or left-click the gold hammer. Use `/tpal unlock` to drag the preview, then `/tpal lock`. Combat locks the HUD automatically. Right-click the hammer for quick settings or Shift-click to toggle the HUD.
+3. Target a living hostile NPC. Prepare an aura, blessing and seal as prompted. Start auto-attacking. A dim seal means **keep swinging**. Refresh or swap only when the heading says so. Select yourself for a self-heal or dispel when needed.
+4. Try `/tpal why` for the current decision and `/tpal timing` for target life, health loss, enemies, reserves and timers. A dash or question mark means a value is unavailable. Use `/tpal restrictions` if the HUD goes blank.
 
 ## Strategy and fight type
 
-Strategy controls how freely to spend mana. Fight type controls which kind of pull to plan for. Changing one keeps the other.
+<img src="pictures/strategy.png" alt="Strategy page with Targets set to Auto and Auto leveling on" width="720">
+
+In manual mode, strategy controls how freely to spend mana. Fight type controls which kind of pull to plan for. Changing one keeps the other.
 
 | Strategy | Best starting point | What changes |
 | --- | --- | --- |
@@ -94,11 +118,11 @@ The gold bar tracks the current seal. The blue bar shows mana and the white line
 
 ## Leveling decisions
 
-**Training and equipment.** Use `/tpal training` for missing spells, rank upgrades and the next trainer visit. Use `/tpal talents` for detected abilities and advice for your current level. Use `/tpal weapon` with a weapon link or item ID to compare base DPS and estimated damage per swing. A weapon's stats and effects still matter. A slow two-hander can hit harder per swing even when its DPS is lower. Check proficiency, shield loss, procs and enchants before equipping a weapon.
+**Training and equipment.** Use `/tpal training` for missing spells, rank upgrades and the next trainer visit. Use `/tpal talents` for detected abilities and advice for your current level. Use `/tpal weapon` with a weapon link or item ID to compare base DPS and estimated damage per swing. A weapon's stats and effects still matter. For example, a 20 DPS weapon at 3.6 seconds averages 72 damage per swing. A 22 DPS weapon at 2 seconds averages 44. Compare both numbers, along with stats and any shield you would give up.
 
 **Fight length.** The estimate needs two readable health drops over at least 0.75 seconds. Healing, a change of target, hidden data or four seconds without further damage clears it. On a short pull the addon may recommend finishing with auto-attacks. On a long pull it can prepare Crusader, suggest Judgement, then switch to a damage seal. A visible Crusader debuff suppresses another opener. Sacred Arbiter can prompt Holy Strike near expiry. Disable this plan with `/tpal opener off`.
 
-**Seals.** Auto keeps your current damage seal. On a fresh choice it favors learned Command with a slow weapon around 3.4 seconds or more unless a one-hander is confirmed. It can suggest Light or Wisdom for recovery. Auto respects active utility seals and leaves their Judgements to you. Judging Fury can taunt. Use `/tpal seal manual` to manage changes, or specify `righteous`, `command`, `light`, `wisdom` or `fury`. With Unsealed Wrath, try `/tpal echo on` for swaps at three readable stacks. The swap suggestion is off by default.
+**Seals.** The `/tpal seal auto` preference lets the addon recommend damage and recovery seals. With Auto leveling enabled, it favors learned Command for a confirmed two-hander at 3.4 seconds or slower. It leaves utility Judgements to you. Judging Fury can taunt. Use `/tpal seal manual` to manage changes, or specify `righteous`, `command`, `light`, `wisdom` or `fury`. With Unsealed Wrath, try `/tpal echo on` for swaps at three readable stacks. The swap suggestion is off by default.
 
 **Mana.** A 10% minimum applies to optional damage by default. A readable healing cost can raise the reserve. Use `/tpal adaptiveMana off` for a fixed minimum or `/tpal reserve 0` to turn it off. A missing cost leaves only the current mana percentage to compare. A positive reserve blocks optional spending when mana is hidden. Survival and seal upkeep can still take priority. The five-second window starts after a successful spell with a known positive cost. A low-mana reminder can appear for up to 12 seconds after combat. Use `/tpal rest off` to hide it.
 
@@ -116,6 +140,6 @@ The gold bar tracks the current seal. The blue bar shows mana and the white line
 
 ## Live checklist and rollback
 
-The ZIP passed offline simulations and static checks. Verify learned ranks and item tooltips, an ordinary pull, an elite and a safe pack in the client. Check timers, movement, an interrupted heal, controller navigation and saved preferences after reload. Live performance and DPS remain unmeasured.
+The installable ZIP passed static checks and all 17 offline Lua suites, including 2,880 Auto leveling decisions across levels 1–60. Verify learned ranks and item tooltips, an ordinary pull, an elite and a safe pack in the client. Check timers, movement, an interrupted heal, controller navigation and saved preferences after reload. Live performance and DPS remain unmeasured.
 
-Disable TempoPaladin in the addon list to stop using it. To revert, close WoW and move the current TempoPaladin folder outside AddOns before extracting the [previous public release](https://github.com/Fict513/TempoPaladin/releases/tag/v2.0.0). Back up the character's `SavedVariables\TempoPaladin.lua` to preserve preferences.
+Disable TempoPaladin in the addon list to stop using it. To revert, close WoW and move the current TempoPaladin folder outside AddOns before extracting the [16.0.0 archive](https://github.com/Fict513/TempoPaladin/releases/download/v16.0.0/TempoPaladin-16.0.0-WoW-Forever.zip). Back up the character's `SavedVariables\TempoPaladin.lua` to preserve preferences.

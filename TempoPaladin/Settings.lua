@@ -2,7 +2,7 @@ local addonName,ns=...
 local L=ns.L
 -- These keys receive defaults when loaded from older profiles.
 local additions={
-    strategy="balanced",targets=0,autoPack=false,adaptiveMana=true,economy=true,
+    automatic=false,strategy="balanced",targets=0,autoPack=false,adaptiveMana=true,economy=true,
     dispel=true,swingTimer=false,reserveMarker=true,echoMeter=true,nextAction=false,
     cooldowns=true,rest=true,
     levelMomentum=true,momentumHUD=false,supplies=false,
@@ -28,7 +28,7 @@ ns.ranges={response={100,1000,50},targets={0,10,1},reserve={0,60,1},healAt={20,7
     opacity={30,100,1},idleopacity={30,100,1},scale={75,150,1},size={32,100,1}}
 ns.defaults,ns.choices=defaults,choices
 local sections={
-    {"rotation","enabled","strategy","mode","targets","autoPack","seal","aura","blessing","opener","refresh","reserve","adaptiveMana","economy","rest","echo","exorcism","swings","levelMomentum"},
+    {"rotation","enabled","automatic","strategy","mode","targets","autoPack","seal","aura","blessing","opener","refresh","reserve","adaptiveMana","economy","rest","echo","exorcism","swings","levelMomentum"},
     {"safety","survival","healAt","stun","dispel"},
     {"appearance","style","size","scale","resources","timers","swingTimer","reserveMarker","echoMeter","nextAction","momentumHUD","cooldowns","motion","contrast","highlights","opacity","idleopacity","unlocked"},
     {"insights","summary","coach","supplies","goal","cockpit","warnings","response"},
@@ -58,11 +58,12 @@ end
 function ns.SetOption(key,value)
     if not ns.ValidOption(key,value) then return ns.Say(L.invalid) end
     if InCombatLockdown() and key~="mode" and key~="enabled" and key~="stun" and key~="survival"
-        and key~="strategy" and key~="targets" then
+        and key~="strategy" and key~="targets" and key~="automatic" then
         return ns.Say(L.COMBAT)
     end
     if key=="enabled" and not value then return commit({enabled=false,unlocked=false}) end
     if key=="unlocked" and value then return commit({enabled=true,unlocked=true}) end
+    if key=="mode" or key=="strategy" then return commit({[key]=value,automatic=false}) end
     commit({[key]=value})
 end
 function ns.ApplyProfile(values)
@@ -135,6 +136,12 @@ end
 
 function ns.Command(input)
     local cmd,arg=input:lower():match("^%s*(%S*)%s*(.-)%s*$")
+    if cmd=="auto" or cmd=="automatic" then
+        if arg=="" or arg=="status" then return ns.Say(ns.AutoStatus()) end
+        if arg~="on" and arg~="off" then return ns.Say(L.autoHelp) end
+        ns.SetOption("automatic",arg=="on")
+        return ns.Say(ns.db.automatic and L.autoOn or L.autoOff)
+    end
     if cmd=="cadence" or cmd=="playbook" then return ns.CadenceCommand(cmd,arg) end
     if cmd=="clocks" or cmd=="watch" or cmd=="pace" or cmd=="pathfinder" or cmd=="field" or
         cmd=="audit" or cmd=="studio" or cmd=="cockpit" and arg=="" then return ns.StudioCommand(cmd,arg) end
@@ -154,7 +161,7 @@ function ns.Command(input)
         if arg~="" and arg~="balanced" and arg~="speed" and arg~="sustain" and arg~="aoe" then
             return ns.Say(L.startHelp)
         end
-        commit({mode="level",strategy=arg~="" and arg or "balanced"})
+        commit({mode="level",strategy=arg~="" and arg or "balanced",automatic=false})
         return ns.Say(ns.Status())
     end
     if cmd=="hud" and (arg=="momentum" or arg=="single") then
@@ -177,7 +184,7 @@ function ns.Command(input)
         if InCombatLockdown() then return ns.Say(L.COMBAT) end
         return ns.CompanionReport(cmd,input:match("^%s*%S+%s*(.-)%s*$"))
     end
-    if cmd=="strategy" and arg=="" then return ns.Say(L[ns.db.strategy]) end
+    if cmd=="strategy" and arg=="" then return ns.Say(ns.db.automatic and ns.AutoStatus() or L[ns.db.strategy]) end
     if cmd=="balanced" or cmd=="speed" or cmd=="sustain" or cmd=="aoe" then
         return ns.SetOption("strategy",cmd)
     end
@@ -251,7 +258,8 @@ function TempoPaladin_SelectPreset(mode)
 end
 
 function ns.InitSettings()
-    local db=type(TempoPaladinDB)=="table" and TempoPaladinDB or {}
+    -- Existing characters and profiles keep their manual choices until opted in.
+    local db=type(TempoPaladinDB)=="table" and TempoPaladinDB or {automatic=true}
     for k,v in pairs(defaults) do if not ns.ValidOption(k,db[k]) then db[k]=v end end
     db.unlocked=false
     if type(db.profiles)~="table" or db.profiles==db then db.profiles={} end

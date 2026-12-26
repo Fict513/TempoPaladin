@@ -1,8 +1,8 @@
 ## Interface: 16001
 ## Title: TempoPaladin
 ## IconTexture: Interface\AddOns\TempoPaladin\Media\Badge.tga
-## Notes: Cadence. Manual Paladin leveling advice, route pace and combat review for WoW Forever. Open with /tpal.
-## Version: 16.0.0
+## Notes: Automatic leveling advice, route pace and combat review for WoW Forever. You cast each spell. Open with /tpal.
+## Version: 16.1.0
 ## SavedVariablesPerCharacter: TempoPaladinDB
 
 Locale.lua
@@ -11,6 +11,7 @@ Profiles.lua
 Settings.lua
 Priority.lua
 HealCatalog.lua
+Automatic.lua
 Tracking.lua
 Paladin.lua
 Companion.lua

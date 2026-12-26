@@ -29,6 +29,7 @@ local function trend(t,hp,now)
 end
 
 function ns.ResetTracking(event)
+    ns.ResetAutomatic()
     ns.ClockReset(event)
     clear(target)
     ns.ClearSwing()
@@ -65,8 +66,24 @@ local breakable={
     [1776]=true,[1777]=true,[8629]=true,[11285]=true,[11286]=true,
 }
 
--- This check can veto damage on a known controlled unit outside the pull.
--- Unknown or untracked nameplates never establish that a pack is clear.
+-- True means controlled, false means we reached an empty slot. Missing,
+-- restricted and truncated results are unknown. Only Auto requires a
+-- complete read before recommending area damage from detected enemies.
+local function controlled(unit)
+    local query=C_UnitAuras and C_UnitAuras.GetAuraDataByIndex
+    if not C_Secrets or not query or not canaccesstable then return end
+    for i=1,12 do
+        if ns.GetPublic(C_Secrets.ShouldUnitAuraIndexBeSecret,unit,i,"HARMFUL")~=false then return end
+        local ok,data=pcall(query,unit,i,"HARMFUL")
+        if not ok or not ns.Readable(data) then return end
+        if data==nil then return false end
+        if type(data)~="table" or not canaccesstable(data) then return end
+        local id=ns.Number(data.spellId)
+        if not id or id<=0 then return end
+        if breakable[id] then return true end
+    end
+end
+
 local function nearbyControl(strike)
     if not strike or not C_Secrets or not C_UnitAuras or not C_UnitAuras.GetAuraDataByIndex then return end
     local get=ns.GetPublic
@@ -74,13 +91,7 @@ local function nearbyControl(strike)
     for unit in pairs(plates) do
         if get(C_Spell.IsSpellInRange,strike,unit)==true and get(UnitCanAttack,"player",unit)==true
             and get(UnitIsPlayer,unit)==false and get(UnitIsDeadOrGhost,unit)==false then
-            for index=1,12 do
-                if get(C_Secrets.ShouldUnitAuraIndexBeSecret,unit,index,"HARMFUL")~=false then break end
-                local data=get(C_UnitAuras.GetAuraDataByIndex,unit,index,"HARMFUL")
-                if type(data)~="table" or not canaccesstable or not canaccesstable(data) then break end
-                local id=ns.Number(data.spellId)
-                if id and breakable[id] then return true end
-            end
+            if controlled(unit) then return true end
             checked=checked+1
             if checked==8 then return end
         end
@@ -91,20 +102,44 @@ function ns.TracksPlate(unit)
     return ns.Readable(unit) and type(unit)=="string" and plates[unit]==true
 end
 
-local function count(s)
+local function engaged(unit)
+    local get=ns.GetPublic
+    if get(UnitAffectingCombat,unit)~=true or
+        get(C_Secrets.ShouldUnitThreatStateBeSecret,"player",unit)~=false then return false end
+    local threat=ns.Number(get(UnitThreatSituation,"player",unit))
+    return threat and threat>0
+end
+
+local nearby={}
+local function count(s,minimum)
     -- A lower bound only. Never add the selected target separately because
     -- it can already be one of the counted plates.
     local strike=s.known.strike
     if not s.combat or not s.melee or not strike or not C_Secrets or not C_Spell then return end
     local get=ns.GetPublic
-    local n=0
+    local n,strict,visible=0,s.cfg.automatic,0
     for unit in pairs(plates) do
-        if get(C_Spell.IsSpellInRange,strike,unit)==true
-            and get(UnitCanAttack,"player",unit)==true and get(UnitIsPlayer,unit)==false
-            and get(UnitIsDeadOrGhost,unit)==false and get(UnitAffectingCombat,unit)==true
-            and get(C_Secrets.ShouldUnitThreatStateBeSecret,"player",unit)==false
-            and ns.Number(get(UnitThreatSituation,"player",unit)) then
-            n=n+1
+        visible=visible+1
+        local attackable=get(UnitCanAttack,"player",unit)
+        local dead=get(UnitIsDeadOrGhost,unit)
+        if attackable~=false and dead~=true then
+            local range=get(C_Spell.IsSpellInRange,strike,unit)
+            if range==true and attackable==true and get(UnitIsPlayer,unit)==false
+                and dead==false and engaged(unit) then
+                n=n+1
+                if strict and n<=8 then nearby[n]=unit end
+            elseif strict and range~=false then s.areaBlocked=true end
+        end
+    end
+    -- A secondary enemy can walk away without a player range event.
+    if strict and visible>=minimum then s.packCheckAt=s.now+.5 end
+    if strict and n>=minimum and not s.areaBlocked then
+        if n>8 or not engaged("target") or controlled("target")~=false then
+            s.areaBlocked=true
+        else
+            for i=1,n do
+                if controlled(nearby[i])~=false then s.areaBlocked=true break end
+            end
         end
     end
     if n>0 then return n end
@@ -135,14 +170,20 @@ function ns.Track(s,now)
     end
     if not s.combat and lastFight and now<lastFight+12 then s.restEnd=lastFight+12 end
     ns.EncounterTarget(s)
-    if not s.valid then return ns.ObservePull(s) end
-    if cfg.targets>0 then s.enemies=cfg.targets s.manualCount=true
-    elseif cfg.mode=="pack" then s.enemies=3 s.assumedPack=true
-    elseif cfg.mode~="boss" and (cfg.autoPack or cfg.strategy=="aoe") then s.enemies=count(s) end
-    local minEnemies=(cfg.strategy=="aoe" or s.shieldEquipped or s.manualCount) and 2 or 3
-    s.pack=s.enemies and s.enemies>=minEnemies or false
-    if s.pack and s.combat and s.melee and not s.hold then
-        s.nearbyControl=nearbyControl(s.known.strike)
+    if s.valid then
+        local minEnemies=(s.shieldEquipped or cfg.targets>0 or not cfg.automatic and cfg.strategy=="aoe") and 2 or 3
+        if cfg.targets>0 then s.enemies=cfg.targets s.manualCount=true
+        elseif cfg.automatic then
+            s.boss=s.worldBoss or (C_Secrets and ns.GetPublic(C_Secrets.ShouldUnitIdentityBeSecret,"target")==false
+                and ns.GetPublic(UnitIsBossMob,"target")==true)
+            if not s.boss then s.enemies=count(s,minEnemies) end
+        elseif cfg.mode=="pack" then s.enemies=3 s.assumedPack=true
+        elseif cfg.mode~="boss" and (cfg.autoPack or cfg.strategy=="aoe") then s.enemies=count(s,minEnemies) end
+        s.pack=not s.areaBlocked and s.enemies and s.enemies>=minEnemies or false
+        if s.pack and (not cfg.automatic or s.manualCount) and s.combat and s.melee and not s.hold then
+            s.nearbyControl=nearbyControl(s.known.strike)
+        end
     end
+    if cfg.automatic then ns.AutoPlan(s) end
     ns.ObservePull(s)
 end

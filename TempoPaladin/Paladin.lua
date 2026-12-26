@@ -461,7 +461,8 @@ function ns.Snapshot(judged,hold,buffer)
     if s.valid then
         s.targetHP,s.targetMissing,s.enemyMax=healthFraction("target")
         local class=get(UnitClassification,"target")
-        s.elite=class=="elite" or class=="rareelite" or class=="worldboss"
+        s.worldBoss=class=="worldboss"
+        s.elite=class=="elite" or class=="rareelite" or s.worldBoss
         s.speed=number(get(UnitAttackSpeed,"player"))
         if C_SwingTimer and Enum.PlayerSwingType then
             s.melee=get(C_SwingTimer.IsTargetWithinSwingRange,Enum.PlayerSwingType.MainHand)

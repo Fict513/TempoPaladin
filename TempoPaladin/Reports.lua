@@ -87,7 +87,15 @@ function ns.Observe(s,key,reason,now)
     if not fight then return end
     closeInterval(now)
     fight.valid,fight.active,fight.expires=s.valid,s.active,s.expires
-    if s.cfg.mode~=fight.mode or s.cfg.strategy~=fight.strategy then fight.mixed=true end
+    -- Bind to the first real target, then exclude mixed fights from trials.
+    -- Target death can precede the kill event and must not change the plan.
+    if s.valid then
+        if not fight.bound then
+            fight.mode,fight.strategy,fight.automatic,fight.bound=s.cfg.mode,s.cfg.strategy,s.cfg.automatic,true
+        elseif s.cfg.mode~=fight.mode or s.cfg.strategy~=fight.strategy or s.cfg.automatic~=fight.automatic then
+            fight.mixed=true
+        end
+    end
     if reason=="JUDGE" or reason=="MARK" then
         fight.opportunity=fight.opportunity or now
     else endOpportunity(now) end
@@ -104,13 +112,16 @@ function ns.Observe(s,key,reason,now)
             fight.forecast=nil
         end
     end
-    if id and texture and (id~=fight.prev or reason~=fight.reason or s.cfg.mode~=fight.prevMode) then
+    if id and texture and (id~=fight.prev or reason~=fight.reason or s.cfg.mode~=fight.prevMode
+        or s.cfg.strategy~=fight.prevStrategy or s.cfg.automatic~=fight.prevAuto) then
         local rows=fight.rows
         if #rows==8 then table.remove(rows,1) end
         rows[#rows+1]={time=now-fight.start,reason=reason,spell=spell,targetHP=s.targetHP,health=s.health,
-            texture=texture,floor=s.floor,commandStacks=s.commandStacks,righteousStacks=s.righteousStacks,mana=s.mana,maximum=s.maximum,left=s.left,span=s.span,mode=s.cfg.mode}
+            texture=texture,floor=s.floor,commandStacks=s.commandStacks,righteousStacks=s.righteousStacks,mana=s.mana,maximum=s.maximum,left=s.left,span=s.span,
+            mode=s.cfg.mode,strategy=s.cfg.strategy,automatic=s.cfg.automatic}
     end
     fight.prev,fight.reason,fight.prevMode=id,reason,s.cfg.mode
+    fight.prevStrategy,fight.prevAuto=s.cfg.strategy,s.cfg.automatic
 end
 
 function ns.FightText(f)
@@ -129,9 +140,10 @@ function ns.EfficiencyText(f)
     return string.format(L.efficiencyLine,f.early,f.missed,ratio(f.healBase,f.healCost))
 end
 function ns.Personal()
+    local cfg=ns.last and ns.last.cfg or ns.db
     local n,early,missed,low,seal=0,0,0,0,0
     for _,f in ipairs(history) do
-        if not f.mixed and f.mode==ns.db.mode and f.strategy==ns.db.strategy
+        if not f.mixed and f.mode==cfg.mode and f.strategy==cfg.strategy
             and f.eligible>=5 and f.observed>=.8*f.eligible then
             n=n+1
             if f.low and f.low<.1 then low=low+1 end
@@ -211,6 +223,10 @@ function ns.Readings()
         s.active and label(s.active) or flag(s.active))
 end
 function ns.Status()
+    if ns.db.automatic then
+        return table.concat({ns.AutoStatus(),L[ns.db.seal],ns.db.enabled and L.hudOn or L.hudOff,
+            ns.hold and L.holdOn or L.holdOff},"   ·   ")
+    end
     return table.concat({L[ns.db.strategy],L[ns.db.mode],L[ns.db.seal],ns.db.enabled and L.hudOn or L.hudOff,
         ns.hold and L.holdOn or L.holdOff},"   ·   ")
 end
@@ -218,6 +234,7 @@ end
 function ns.Report(cmd)
     local say=ns.Say
     if cmd=="why" or cmd=="explain" then
+        if ns.db.automatic and not ns.replayStep and not ns.db.unlocked then say(ns.AutoStatus()) end
         if not ns.replayStep and not ns.db.unlocked and ns.last and ns.last.personal then
             return say("Cadence favors Holy Strike first on comparable solo pulls. /tpal cadence list shows the evidence.")
         end
