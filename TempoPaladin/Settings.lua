@@ -2,6 +2,9 @@ local addonName,ns=...
 local L=ns.L
 -- These keys receive defaults when loaded from older profiles.
 local additions={
+    role="auto",build="ret",keyHints=true,rankAlerts=true,levelTips=true,reagents=true,
+    groupCues=false,threat="auto",offtank=false,taunt=false,ground=false,groundMana=70,
+    echoAt=3,procs=true,furyAlert=true,followPP=true,renew=true,
     automatic=false,strategy="balanced",targets=0,autoPack=false,adaptiveMana=true,economy=true,
     dispel=true,swingTimer=false,reserveMarker=true,echoMeter=true,nextAction=false,
     cooldowns=true,rest=true,
@@ -18,13 +21,14 @@ local defaults={
 }
 for key,value in pairs(additions) do defaults[key]=value end
 local choices={
+    role={"auto","ret","shock","tank"},build={"ret","shock","tank"},threat={"auto","on","off"},
     strategy={"balanced","speed","sustain","aoe"},
     cockpit={"classic","minimal","advanced"},goal={"adaptive","velocity","assassin","survivor"},
     mode={"level","pack","boss"},seal={"auto","righteous","command","manual","lightSeal","wisdomSeal","furySeal"},
-    aura={"auto","devotion","retribution","off"},blessing={"might","wisdom","off"},
+    aura={"auto","devotion","retribution","sanctity","concentration","resistance","off"},blessing={"might","wisdom","kings","auto","off"},
     stun={"off","heals","smart","all"},style={"ornate","clean","high"},
 }
-ns.ranges={response={100,1000,50},targets={0,10,1},reserve={0,60,1},healAt={20,75,1},refresh={0,6,1},x={-8192,8192,1},y={-8192,8192,1},
+ns.ranges={groundMana={20,100,5},echoAt={1,3,1},response={100,1000,50},targets={0,10,1},reserve={0,60,1},healAt={20,75,1},refresh={0,6,1},x={-8192,8192,1},y={-8192,8192,1},
     opacity={30,100,1},idleopacity={30,100,1},scale={75,150,1},size={32,100,1}}
 ns.defaults,ns.choices=defaults,choices
 local sections={
@@ -32,6 +36,7 @@ local sections={
     {"safety","survival","healAt","stun","dispel"},
     {"appearance","style","size","scale","resources","timers","swingTimer","reserveMarker","echoMeter","nextAction","momentumHUD","cooldowns","motion","contrast","highlights","opacity","idleopacity","unlocked"},
     {"insights","summary","coach","supplies","goal","cockpit","warnings","response"},
+    {"guides","role","build","levelTips","keyHints","rankAlerts","reagents","renew","furyAlert","procs","echoAt","ground","groundMana","groupCues","threat","taunt","offtank","followPP"},
 }
 local category,settings=nil,{}
 function ns.ValidOption(key,v)
@@ -136,6 +141,7 @@ end
 
 function ns.Command(input)
     local cmd,arg=input:lower():match("^%s*(%S*)%s*(.-)%s*$")
+    if ns.GuideCommand(cmd,arg) then return end
     if cmd=="auto" or cmd=="automatic" then
         if arg=="" or arg=="status" then return ns.Say(ns.AutoStatus()) end
         if arg~="on" and arg~="off" then return ns.Say(L.autoHelp) end
@@ -259,7 +265,7 @@ end
 
 function ns.InitSettings()
     -- Existing characters and profiles keep their manual choices until opted in.
-    local db=type(TempoPaladinDB)=="table" and TempoPaladinDB or {automatic=true}
+    local db=type(TempoPaladinDB)=="table" and TempoPaladinDB or {automatic=true,blessing="auto"}
     for k,v in pairs(defaults) do if not ns.ValidOption(k,db[k]) then db[k]=v end end
     db.unlocked=false
     if type(db.profiles)~="table" or db.profiles==db then db.profiles={} end

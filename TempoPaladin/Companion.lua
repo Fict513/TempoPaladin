@@ -137,14 +137,21 @@ function ns.TrainingHint()
                 local known=rankOf(key,ids)
                 if known and known<rank and (not gate or known>0) then
                     local name=text(get(C_Spell and C_Spell.GetSpellName,ids[i]))
-                    if name then rows[#rows+1]=fmt(L.rank,name,rank) end
+                    local price=ns.TrainerPrice(ids[i])
+                    if name then rows[#rows+1]=fmt(L.rank,name,rank)..(price and " ("..price..")" or "") end
                 end
                 break
             end
         end
         if #rows==3 then break end
     end
-    if #rows>0 then ns.Say(fmt(L.rankHint,level,table.concat(rows,", "))) end
+    local hints={}
+    if #rows>0 then hints[1]=fmt(L.rankHint,level,table.concat(rows,", ")) end
+    local point=ns.PointHint(level)
+    local quest=ns.QuestHint(level)
+    if point then hints[#hints+1]=point end
+    if quest then hints[#hints+1]=quest end
+    if #hints>0 then ns.Say(table.concat(hints,"   ·   ")) end
 end
 local function printRows(title,rows)
     for i=1,#rows,3 do

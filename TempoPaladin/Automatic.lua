@@ -5,13 +5,39 @@ local L=ns.L
 -- gets one read-only overlay shared by snapshots with the same plan.
 local plans={}
 local lowHP,lowMana,recoverySeal,since,confirmed
+local echoFrom,echoTo,echoSwing,echoUntil
 function ns.ResetAutomatic()
     lowHP,lowMana,recoverySeal,since,confirmed=nil,nil,nil,nil,nil
+    echoFrom,echoTo,echoSwing,echoUntil=nil,nil,nil,nil
+end
+
+-- Track only a swap the player actually cast in response to an Echo cue.
+-- A swing alone is insufficient. Both stack readings must be public and
+-- the original stacks must have been consumed before suggesting a return.
+function ns.EchoSwing()
+    if echoFrom and ns.last and ns.last.active==echoTo then echoSwing=true end
+end
+function ns.EchoSnapshot(s)
+    if not echoFrom then return end
+    if not s.cfg.echo or s.hold or not s.valid or not s.combat or not s.echoKnown or s.role=="tank"
+        or s.now>=echoUntil or s.active==nil or not s.commandStacks or not s.righteousStacks then
+        echoFrom=nil
+    elseif s.active==echoTo and echoSwing then
+        local count=echoFrom=="command" and s.commandStacks or s.righteousStacks
+        if count==0 then s.echoReturn,s.echoReturnEnd=echoFrom,echoUntil end
+    end
 end
 
 -- A utility seal applied independently belongs to the player. Only offer
 -- the return trip after a successful cast matching our own recovery cue.
 function ns.AutoSealCast(key)
+    if not key or key=="command" or key=="righteous" or key=="crusader" or key:match("Seal$") then
+        echoFrom=nil
+        if key and ns.db.echo and ns.last and ns.last.combat and ns.key==key and ns.reason=="ECHO"
+            and (ns.last.active=="command" or ns.last.active=="righteous") then
+            echoFrom,echoTo,echoSwing,echoUntil=ns.last.active,key,false,GetTime()+8
+        end
+    end
     if not ns.db.automatic then return end
     if key=="lightSeal" or key=="wisdomSeal" then
         local matched=ns.key==key and (ns.reason=="LIGHT" or ns.reason=="WISDOM")

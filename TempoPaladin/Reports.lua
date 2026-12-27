@@ -259,10 +259,11 @@ function ns.Report(cmd)
     end
     if cmd=="check" then
         local version,build,_,interface=GetBuildInfo()
-        say(string.format(L.build,version,build,interface))
+        say(string.format(L.clientBuild,version,build,interface))
         local addon=C_AddOns and ns.GetPublic(C_AddOns.GetAddOnMetadata,"TempoPaladin","Version")
-        if type(addon)=="string" then say(L.loaded:format(addon)) end
+        if type(addon)=="string" then say(L.loaded:format(addon).."  ·  r2") end
         say(ns.Status())
+        say(L.roleLine:format(L[ns.CombatRole(ns.book.known,ns.loadout.shield)],L[ns.db.build]))
         for _,k in ipairs(ns.spells) do
             if ns.book.known[k] then say(string.format(L.rank,label(k),ns.book.known[k],ns.book.icons[k] or "?")) end
         end

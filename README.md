@@ -2,23 +2,25 @@
 
 <img src="pictures/icon.png" alt="TempoPaladin gold hammer" width="82">
 
-# TempoPaladin 16.1.0 · Auto leveling
+# TempoPaladin 16.1.0 · Revision 2
 
 **A leveling guide for Paladins in WoW Forever**
 
-[**⬇ Download the addon ZIP**](https://github.com/Fict513/TempoPaladin/releases/download/v16.1.0/TempoPaladin-16.1.0-WoW-Forever.zip)  ·  [Release notes](https://github.com/Fict513/TempoPaladin/releases/tag/v16.1.0)  ·  [Full guide and commands](GUIDE.md)
+[**⬇ Download the addon ZIP**](https://github.com/Fict513/TempoPaladin/releases/download/v16.1.0-r2/TempoPaladin-16.1.0-r2-WoW-Forever.zip)  ·  [Release notes](https://github.com/Fict513/TempoPaladin/releases/tag/v16.1.0-r2)  ·  [Full guide and commands](GUIDE.md)
 
 </div>
 
 TempoPaladin shows one main spell icon to help you decide **what to press next**. Auto leveling adjusts the advice as enemies join a fight, your mana drops or your gear changes. You choose your target, move and cast every spell yourself.
 
+**New in Revision 2** · Open `/tpal guides` for [talent plans, gear, and group tools](#leveling-guides). The original 16.1.0 release stays available for rollback.
+
 ## 📦 Install in three steps
 
-1. **Close WoW** and [download TempoPaladin-16.1.0-WoW-Forever.zip](https://github.com/Fict513/TempoPaladin/releases/download/v16.1.0/TempoPaladin-16.1.0-WoW-Forever.zip). Skip GitHub’s two **Source code** archives.
+1. **Close WoW** and [download TempoPaladin-16.1.0-r2-WoW-Forever.zip](https://github.com/Fict513/TempoPaladin/releases/download/v16.1.0-r2/TempoPaladin-16.1.0-r2-WoW-Forever.zip). Skip GitHub’s two **Source code** archives.
 2. **Extract the ZIP** and copy the **TempoPaladin** folder into `World of Warcraft\_forever_\Interface\AddOns\`. If updating, move your previous TempoPaladin folder outside AddOns first. Keep your **WTF** folder for your settings.
-3. **Start WoW Forever.** At character selection, click **AddOns**, enable **TempoPaladin** and log in on your Paladin. Type `/tpal check` in chat. Look for **TempoPaladin 16.1.0 loaded**.
+3. **Start WoW Forever.** At character selection, click **AddOns**, enable **TempoPaladin** and log in on your Paladin. Type `/tpal check` in chat. Look for **TempoPaladin 16.1.0 loaded · r2**.
 
-> **Upgrading from an earlier version?** Type `/tpal auto on` once on each Paladin that should use Auto. New characters with no saved settings start with it enabled. Loading a profile saved before 16.1 turns Auto off, so use the command again after loading one.
+> **Already using 16.1.0?** Your Auto setting carries over. New characters start with Auto enabled. When upgrading from an older version or loading a profile saved before 16.1, use `/tpal auto on` to enable it for that Paladin.
 
 <details>
 <summary>📂 Check the folder if the addon is missing</summary>
@@ -33,6 +35,7 @@ World of Warcraft
             └── TempoPaladin
                 ├── TempoPaladin.toc
                 ├── Main.lua
+                ├── Guides.lua
                 └── Media
 ```
 
@@ -51,6 +54,40 @@ If you see a second **TempoPaladin** folder inside the first one, move the inner
 
 *The pictures show the addon’s panel layout with simulated data and a substitute font. The hammer stands in for your spell icon.*
 
+## Leveling guides
+
+Open **`/tpal guides`** between fights. Leave **Combat role** on **Auto** to follow your learned spells and equipped shield. You can browse a different talent plan without switching your combat role.
+
+<img src="pictures/guides.png" alt="Leveling guides with combat role, spell key, rank and trainer controls" width="720">
+
+**At level 10**, open **Talents** and choose a path. For solo melee leveling, try **Retribution**. The highlighted row shows the point suggested for your level. Check your own talent tree before spending it. **My level** returns to that row and **Level 60** shows the finished build.
+
+<img src="pictures/plan.png" alt="An example Retribution plan highlights Seal of Command at level 20" width="720">
+
+**At the trainer**, check `/tpal training` for upgrades. Visit the trainer to record visible prices, then use `/tpal trainer` to review them. After training, type `/tpal ranks` to find old ranks on your bars. Keep any lower ranks you still use. TempoPaladin leaves your buttons in place.
+
+<details>
+<summary>🎒 Find gear and check your bags</summary>
+
+Open **Gear** or type `/tpal gear ret`. Click an item for its source. **Alternates** shows other options where available. The green **Equipped** label marks matches.
+
+<img src="pictures/gear.png" alt="Pre-raid gear suggestions by slot with sources and an Alternates button" width="720">
+
+Open **Bags** with `/tpal raidcheck` for consumables. Type `/tpal reagents` to check your Symbols.
+
+</details>
+
+<details>
+<summary>🛡️ Set up group dispels and threat</summary>
+
+Open **Group** with `/tpal party`. Choose **Preview dispels** to see example slots. Use `/tpal raidtest` to close the preview. Enable **Group dispels** for live cues. **P** means poison, **D** means disease and **M** means magic. You select the player and cast.
+
+<img src="pictures/party.png" alt="Group controls with dispel preview, threat settings, off-tank mode and blessing check" width="720">
+
+See [group settings and limits](GUIDE.md#group-tools) before turning on taunt hints.
+
+</details>
+
 ## ⚡ What changes automatically?
 
 | During play | What you’ll see |
@@ -59,7 +96,7 @@ If you see a second **TempoPaladin** folder inside the first one, move the inner
 | Extra attackers join | Pack advice for two confirmed nearby attackers with a shield, or three otherwise. Check for nearby enemies before using area damage. |
 | Health or mana drops | Sustain advice to protect recovery. Auto returns to Balanced when you recover. |
 | You swap weapons | Auto rechecks the weapon when choosing or refreshing a damage seal. |
-| You level up | A brief reminder after combat lists up to three trainer upgrades when available. |
+| You level up | After combat, look for trainer upgrades, a suggested talent point and relevant class quest reminders. |
 
 **For automatic pack detection**, show enemy nameplates and leave **Targets** on **Auto**. Use `/tpal targets auto` to clear a previous count. Hidden or incomplete readings can prevent pack advice.
 
@@ -89,6 +126,8 @@ The normal leveling guide works immediately. **Personalized advice starts off.**
 | --- | --- |
 | See the current fight type and strategy | `/tpal auto` |
 | Understand the current icon | `/tpal why` |
+| Check my talent plan | `/tpal plan` |
+| Show a key for the suggested spell rank | `/tpal keyHints on` |
 | Find my next trainer upgrade | `/tpal training` |
 | Get a quieter display | `/tpal cockpit minimal` |
 | See my XP per hour | `/tpal pace` after at least one minute |
@@ -111,8 +150,11 @@ Open **Cockpit** for the layout and warning switches. In **Advanced**, smaller i
 
 ## 🔧 Help and compatibility
 
-**WoW Forever · Interface 16001**. The installable ZIP passed static checks and 17 offline Lua test suites, including 2,880 Auto leveling decisions across levels 1–60. Live gameplay and leveling speed remain unverified. A missing or restricted reading can leave the icon blank.
+**WoW Forever · Interface 16001**. The installable ZIP passed static checks and 20 offline Lua test suites, including 2,880 Auto leveling decisions across levels 1–60. Live gameplay and leveling speed remain unverified. A missing or restricted reading can leave the icon blank.
 
-[Full guide and commands](GUIDE.md) · [Report a problem](https://github.com/Fict513/TempoPaladin/issues/new) · [Previous version](https://github.com/Fict513/TempoPaladin/releases/tag/v16.0.0)
+[Full guide and commands](GUIDE.md) · [Report a problem](https://github.com/Fict513/TempoPaladin/issues/new) · [Original 16.1.0](https://github.com/Fict513/TempoPaladin/releases/tag/v16.1.0)
 
 When reporting a problem, include the version shown by `/tpal check`, what happened and any Lua error. Remove character and account details first.
+
+
+Talent, gear and consumable data adapted from **ForeverRet 1.2.0** by Sebastian. [MIT license](TempoPaladin/ForeverRet-LICENSE.txt).

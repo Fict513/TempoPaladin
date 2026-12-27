@@ -277,9 +277,11 @@ local function readMark(s)
         s.markLeft=mark.expires-s.now
     end
 end
+local procIDs={{20007},{17152},{20050,20052,20053,20054,20055},{20128,20131,20132,20133,20134}}
 local function readBuffs(s,now)
     -- A health or cooldown event may win the race with the expiry timer.
     if buffs and (buffs.expires and buffs.expires<=now or buffs.forbearanceEnd and buffs.forbearanceEnd<=now
+        or buffs.procEnd and buffs.procEnd<=now or buffs.blessingEnd and buffs.blessingEnd<=now
         or buffs.holyShieldEnd and buffs.holyShieldEnd<=now) then buffs=nil end
     if not buffs then
         local ids=ns.book.auraIDs
@@ -296,15 +298,34 @@ local function readBuffs(s,now)
         if not s.combat then
             -- Respect concentration/resistance auras, group blessings and temporary protections.
             if s.cfg.aura~="off" then
-                b.hasAura=any(aura(ids.devotion),aura(ids.retribution),aura({19746,19876,19895,19896,19888,19897,19898,19891,19899,19900}))
+                b.hasAura=any(aura(ids.devotion),aura(ids.retribution),aura({19746,20218,19876,19895,19896,19888,19897,19898,19891,19899,19900}))
             end
             if s.cfg.blessing~="off" then
-                b.blessed=any(aura(ids.might),aura(ids.wisdom),aura({20217,20911,20912,20913,20914,
-                    25782,25916,25894,25918,25898,25899,1022,5599,10278,1044,6940,20729}))
+                local other=aura({20911,20912,20913,20914,25782,25916,25894,25918,25898,25899,1022,5599,10278,1044,6940,20729})
+                local might,mEnd=aura(ids.might)
+                local wisdom,wEnd=aura(ids.wisdom)
+                local kings,kEnd=aura({20217})
+                b.blessed=any(might,wisdom,any(kings,other,false))
+                if other==false and s.cfg.renew then
+                    b.blessingEnd=({might=mEnd,wisdom=wEnd,kings=kEnd})[s.preferredBlessing]
+                end
+            end
+            if ids.rf and s.cfg.furyAlert then b.rfUp=aura(ids.rf) end
+        end
+        if s.combat and s.cfg.procs then
+            for _,list in ipairs(procIDs) do
+                local on,at,count=aura(list)
+                if on and at and at>now then
+                    local tex=number(get(C_Spell.GetSpellTexture,list[1]))
+                    if tex and tex>0 then
+                        b.procIcon,b.procEnd,b.procCount=tex,at,count
+                        break
+                    end
+                end
             end
         end
         b.bubble=any(aura(ids.shield),aura(ids.protection),false)
-        if ids.shield or ids.protection then
+        if ids.shield or ids.protection or ids.bulwark then
             local unit=C_UnitAuras and C_UnitAuras.GetUnitAuraBySpellID and "player" or nil
             b.forbearance,b.forbearanceEnd=aura({25771},unit)
         end
@@ -316,6 +337,10 @@ local function readBuffs(s,now)
         buffs=b
     end
     for key,v in pairs(buffs) do s[key]=v end
+    if s.blessingEnd then
+        s.blessingRefresh=s.blessingEnd-120
+        if now>=s.blessingRefresh then s.blessed=false end
+    end
     if s.expires then
         if s.expires<=now then s.active,s.expires=nil,nil
         else s.left=s.expires-now end
@@ -421,6 +446,7 @@ local function survival(s)
         s.cost.holy=cost(s.known.holy)
         s.cost.flash=cost(s.known.flash)
     end
+    if s.combat and s.role=="tank" and s.shieldEquipped and s.projected and s.projected<=.35 then check(s,"bulwark") end
     if s.danger then
         s.flashBase=ns.book.minHeal[s.known.flash]
         check(s,"holy") check(s,"flash")
@@ -454,6 +480,11 @@ function ns.Snapshot(judged,hold,buffer)
     s.valid=get(UnitExists,"target")==true and get(UnitCanAttack,"player","target")==true
         and get(UnitIsDeadOrGhost,"target")==false and get(UnitIsPlayer,"target")==false
     checkMana(s)
+    s.role=ns.CombatRole(s.known,ns.loadout and ns.loadout.shield)
+    s.preferredBlessing=s.cfg.blessing
+    if s.preferredBlessing=="auto" then
+        s.preferredBlessing=s.role=="tank" and s.known.kings and "kings" or s.role=="shock" and s.known.wisdom and "wisdom" or "might"
+    end
     readBuffs(s,now)
     s.health,s.missing=healthFraction("player")
     local speed=number(get(GetUnitSpeed,"player"))
@@ -471,6 +502,8 @@ function ns.Snapshot(judged,hold,buffer)
         readMark(s)
     end
     ns.Track(s,now)
+    ns.EchoSnapshot(s)
+    ns.PartySnapshot(s)
     if not idle(UnitCastingInfo) or not idle(UnitChannelInfo) then s.pause="BUSY" return s end
     survival(s)
     s.floor=ns.Reserve(s)
@@ -480,22 +513,31 @@ function ns.Snapshot(judged,hold,buffer)
         if s.cast and s.cfg.stun~="off" then check(s,"stun") end
     end
     if not s.combat then
-        if s.hasAura==false then check(s,"devotion") check(s,"retribution") end
-        if s.blessed==false then check(s,"might") check(s,"wisdom") end
+        if s.hasAura==false then
+            check(s,"devotion") check(s,"retribution") check(s,"sanctity") check(s,"concentration") check(s,"resistance")
+        end
+        if s.blessed==false then check(s,s.preferredBlessing) end
     end
     check(s,"judge") check(s,"strike")
+    if s.cfg.offtank and s.grouped and s.heldByPlayer~=true then s.ready.judge=nil s.cool.judge=false end
+    if not s.known.strike then check(s,"crusaderStrike") end
+    if s.role~="tank" then check(s,"holyShock") end
+    if s.lostAggro and s.cfg.taunt and s.cfg.role=="tank" then check(s,"swift") end
     ns.CheckSeals(s,check)
     if s.targetHP and s.targetHP<=.20 then check(s,"wrath") end
+    if s.role=="tank" and s.combat and s.shieldEquipped and s.holyShieldUp==false and not s.pack then check(s,"holyShield") end
+    if s.cfg.ground and s.melee and not s.pack and s.combat then check(s,"consecrate") end
     if s.pack and s.melee then
         check(s,"consecrate")
         if s.twoHand~=true then check(s,"cleave") end
         if s.shieldEquipped and s.holyShieldUp==false then check(s,"holyShield") end
     end
-    if s.cfg.exorcism and s.known.exorcism and C_Secrets and get(C_Secrets.ShouldUnitIdentityBeSecret,"target")==false and UnitCreatureType then
+    if (s.cfg.exorcism and s.known.exorcism or s.pack and s.known.holyWrath) and C_Secrets and get(C_Secrets.ShouldUnitIdentityBeSecret,"target")==false and UnitCreatureType then
         local ok,_,kind=pcall(UnitCreatureType,"target")
         if ok and number(kind) and (kind==3 or kind==6) then
             s.undeadOrDemon=true
-            check(s,"exorcism")
+            if s.cfg.exorcism then check(s,"exorcism") end
+            if s.pack and s.melee then check(s,"holyWrath") end
         end
     end
     return s

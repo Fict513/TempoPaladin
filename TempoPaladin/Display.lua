@@ -5,6 +5,7 @@ local media="Interface\\AddOns\\TempoPaladin\\Media\\"
 local metal,leftWing,rightWing,sealTrack,manaTrack,sealBar,manaBar
 local halo,flat,ticking,pulse,highlight
 local marker,echo,follow,following,nextLabel,swing,cd,rest
+local keyLabel,proc,procTime,procEnd,swingTime,clockTick
 local swingEnd,swingSpan,cdEnd,cdSpan
 local markerX,previewIcon,laterIcon
 local third,fourth,alertText
@@ -15,6 +16,7 @@ local gold={1,.81,.31}
 local passive={SWING=true,SAVE=true,CLOSE=true,REGEN=true,NEXT_PULL=true}
 local blue,bright,alert={.32,.74,1},{.38,.95,1},{1,.96,.16}
 local colors={
+    TAUNT={1,.55,.16},BULWARK={.41,.86,1},
     FINISH={1,.55,.19},STUN={1,.39,.24},STOPHEAL={1,.39,.24},PRIORITY_CAST={1,.39,.24},
     HEAL={.45,1,.66},DEFEND={.41,.86,1},RESCUE={.45,1,.66},
     REFRESH={.41,.98,.86},ECHO={1,.65,.88},TEST={.41,.98,.86},
@@ -89,7 +91,12 @@ local function animate(self,elapsed)
     end
     if swingEnd then
         swing:SetValue(math.max(0,math.min(swingSpan,swingSpan-swingEnd+now)))
-        if now>=swingEnd then swingEnd=nil swing:Hide() end
+        if now>=swingEnd then swingEnd=nil swing:Hide() swingTime:Hide() end
+    end
+    if (swingEnd or procEnd) and now>=(clockTick or 0) then
+        clockTick=now+.1
+        if swingEnd then swingTime:SetText(("%.1f"):format(math.max(0,swingEnd-now))) end
+        if procEnd then procTime:SetText(tostring(math.max(0,math.ceil(procEnd-now)))) end
     end
     if cdEnd then
         cd:SetValue(math.max(0,cdEnd-now))
@@ -100,12 +107,12 @@ local function animate(self,elapsed)
         detail:SetText(lastDetail or "")
         detail:SetShown(lastDetail~=nil)
     end
-    if not (pulse or expires or deadline or swingEnd or cdEnd) then self:SetScript("OnUpdate",nil) ticking=false end
+    if not (pulse or expires or deadline or swingEnd or cdEnd or procEnd) then self:SetScript("OnUpdate",nil) ticking=false end
 end
 local function resetEffects()
     if ticking then frame:SetScript("OnUpdate",nil) end
     ticking,highlight,pulse,deadline,expires=nil,nil,nil,nil,nil
-    swingEnd,cdEnd=nil,nil
+    swingEnd,cdEnd,procEnd=nil,nil,nil
     halo:Hide()
 end
 local function stopDrag()
@@ -167,6 +174,12 @@ function ns.CreateDisplay()
     marker:SetColorTexture(1,1,1,1)
     echo=label("GameFontHighlight")
     echo:SetTextColor(1,.88,.44)
+    keyLabel=label("GameFontHighlight")
+    keyLabel:SetTextColor(1,.93,.64)
+    proc=frame:CreateTexture(nil,"OVERLAY",nil,3)
+    procTime=label("GameFontHighlight")
+    swingTime=label("GameFontHighlight")
+    ns.CreateParty(frame)
     follow=frame:CreateTexture(nil,"OVERLAY",nil,3)
     follow:SetTexCoord(.05,.95,.05,.95)
     follow:SetAlpha(.76)
@@ -253,6 +266,14 @@ function ns.Layout()
     place(swing,"TOP",metal,"BOTTOM",0,-below-(db.resources and height+px(4) or 0))
     place(echo,"TOPRIGHT",frame,"TOPRIGHT",-px(3),-px(2))
     typeSize(echo,math.max(11,px(13)))
+    place(keyLabel,"TOPLEFT",frame,"TOPLEFT",px(3),-px(2))
+    typeSize(keyLabel,math.max(10,px(12)))
+    place(swingTime,"BOTTOM",frame,"BOTTOM",0,px(7))
+    typeSize(swingTime,math.max(10,px(11)))
+    proc:SetSize(px(28),px(28))
+    place(proc,"RIGHT",metal,"LEFT",-px(10),0)
+    place(procTime,"BOTTOM",proc,"BOTTOM",0,px(1))
+    typeSize(procTime,math.max(10,px(11)))
     local side=math.max(px(23),math.floor(size*.52))
     follow:SetSize(side,side)
     place(follow,"LEFT",metal,"RIGHT",px(12),0)
@@ -358,7 +379,7 @@ local function paint(s,texture,reason,heading,caption,extra,history)
         lastColor=color
     end
     local glow=cfg.highlights and (reason=="STUN" or reason=="STOPHEAL" or reason=="PRIORITY_CAST" or reason=="FINISH" or
-        reason=="HEAL" or reason=="DEFEND" or reason=="RESCUE") and reason
+        reason=="HEAL" or reason=="DEFEND" or reason=="RESCUE" or reason=="BULWARK" or reason=="TAUNT") and reason
     if glow~=highlight then
         highlight=glow
         pulse=glow and cfg.motion and .36 or nil
@@ -400,6 +421,15 @@ local function paint(s,texture,reason,heading,caption,extra,history)
         else marker:Hide() end
     end
     local stacks=math.max(s.commandStacks or 0,s.righteousStacks or 0)
+    local hint=s.keyHint
+    if hint then keyLabel:SetText(hint) end
+    keyLabel:SetShown(hint~=nil)
+    procEnd=not history and cfg.cockpit~="minimal" and s.procEnd or nil
+    if procEnd then
+        proc:SetTexture(s.procIcon)
+        procTime:SetText(tostring(math.ceil(procEnd-s.now)))
+    end
+    proc:SetShown(procEnd~=nil) procTime:SetShown(procEnd~=nil)
     if cfg.echoMeter and stacks>0 then echo:SetText(L.echoCount:format(stacks)) echo:Show() else echo:Hide() end
     local nextIcon=s.nextKey and ns.book.icons[s.nextKey]
     local secondIcon=nextIcon and s.laterKey and ns.book.icons[s.laterKey]
@@ -413,6 +443,11 @@ local function paint(s,texture,reason,heading,caption,extra,history)
     third:SetShown(s.thirdKey~=nil)
     fourth:SetShown(s.fourthKey~=nil)
     local warning=cfg.warnings and cfg.cockpit~="minimal" and s.warning
+    if not history and cfg.cockpit~="minimal" then
+        if s.lostAggro then warning=L.lost
+        elseif s.rfUp==false and s.role=="tank" then warning=L.rfMissing
+        elseif s.rfUp==true and s.role~="tank" then warning=L.rfActive end
+    end
     if warning then alertText:SetText(warning) fit(alertText,13,240*textScale) end
     alertText:SetShown(not not warning)
     swingEnd,cdEnd=nil,nil
@@ -422,6 +457,8 @@ local function paint(s,texture,reason,heading,caption,extra,history)
         swing:SetValue(math.max(0,swingSpan-swingEnd+GetTime()))
     end
     swing:SetShown(swingEnd~=nil)
+    if swingEnd then swingTime:SetText(("%.1f"):format(math.max(0,swingEnd-GetTime()))) end
+    swingTime:SetShown(swingEnd~=nil and cfg.timers)
     if cfg.cooldowns and s.cdEnd and not history then
         cdEnd,cdSpan=s.cdEnd,s.cdSpan
         cd:SetMinMaxValues(0,cdSpan)
@@ -440,7 +477,7 @@ local function paint(s,texture,reason,heading,caption,extra,history)
     refit=false
     local alpha=(InCombatLockdown() and cfg.opacity or cfg.idleopacity)/100
     if lastAlpha~=alpha then frame:SetAlpha(alpha) lastAlpha=alpha end
-    if not ticking and (deadline or pulse or expires or swingEnd or cdEnd) then frame:SetScript("OnUpdate",animate) ticking=true end
+    if not ticking and (deadline or pulse or expires or swingEnd or cdEnd or procEnd) then frame:SetScript("OnUpdate",animate) ticking=true end
     frame:Show()
 end
 
@@ -455,10 +492,18 @@ function ns.Render(s,key,reason)
         ns.Hide()
         if s.cfg.warnings and s.cfg.cockpit~="minimal" and s.warning then
             rest:SetText(s.warning) rest:Show()
+        elseif reason=="RANGE" and s.cfg.cockpit~="minimal" then
+            rest:SetText("|cffff7955"..L.rangeHint.."|r") rest:Show()
+        elseif not s.combat and s.pause==nil and s.rfUp~=nil and s.rfUp~=(s.role=="tank") then
+            rest:SetText(s.rfUp and L.rfActive or L.rfMissing) rest:Show()
         end
         return
     end
-    local _,texture,caption=ns.Resolve(s,key)
+    local id,texture,caption=ns.Resolve(s,key)
+    if s.cfg.keyHints and ns.keyByID and not passive[reason] then
+        local hint=ns.keyByID[id]
+        if hint and #hint<=6 and (ns.db.size>=54 or #hint<=2) then s.keyHint=hint end
+    end
     if passive[reason] then caption=L.passive end
     local context=L[s.pack and "pack" or s.cfg.mode]
     if s.cfg.automatic then

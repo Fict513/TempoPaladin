@@ -34,6 +34,8 @@ local function enter(b)
     b.fill:SetColorTexture(unpack(colors.hover))
     if not b.hint or not GameTooltip then return end
     GameTooltip:SetOwner(b,"ANCHOR_RIGHT")
+    if b.itemID and GameTooltip.SetItemByID then pcall(GameTooltip.SetItemByID,GameTooltip,b.itemID)
+    elseif b.spellID and GameTooltip.SetSpellByID then pcall(GameTooltip.SetSpellByID,GameTooltip,b.spellID) end
     GameTooltip:AddLine(b.hint,1,.91,.75,true)
     GameTooltip:Show()
 end
@@ -51,6 +53,14 @@ local function button(parent)
     b:SetScript("OnClick",function(self)
         if InCombatLockdown() or not self.action then return end
         leave(self)
+        if (self.itemID or self.spellID) and ns.GetPublic(IsShiftKeyDown) and ChatEdit_InsertLink then
+            local link
+            if self.itemID and C_Item and C_Item.GetItemInfo then
+                local ok,_,value=pcall(C_Item.GetItemInfo,self.itemID)
+                if ok and ns.Readable(value) then link=value end
+            elseif self.spellID then link=ns.GetPublic(C_Spell and C_Spell.GetSpellLink,self.spellID) end
+            if type(link)=="string" and ChatEdit_InsertLink(link) then return end
+        end
         local action=self.action
         if type(action)=="string" then ns.Command(action) else action() end
     end)
@@ -118,6 +128,7 @@ function ui.button(p,key,x,y,w,name,action,active,color,hint,h)
     local b=take(p,"button",x,y,w,h or 32)
     p.controls[key]=b
     b.action,b.hint=action,hint
+    b.itemID,b.spellID=nil,nil
     if b.icon then b.icon:Hide() end
     style(b,name,active,color)
     return b

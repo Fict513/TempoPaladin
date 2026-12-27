@@ -48,6 +48,8 @@ end
 local function safety(s)
     if not s.cfg.survival then return end
     local hp=s.projected or s.health
+    if s.combat and hp and hp<=.35 and s.role=="tank" and s.shieldEquipped and not s.hold
+        and s.bubble==false and s.forbearance==false and available(s,"bulwark") then return "bulwark","BULWARK" end
     if s.combat and hp and hp<=.18 and s.bubble==false and not s.hold then
         if s.forbearance==false then
             if available(s,"shield") then return "shield","DEFEND" end
@@ -95,15 +97,25 @@ end
 local function preparation(s)
     if s.combat then return end
     local aura=s.cfg.aura
-    if aura=="auto" then aura=s.known.retribution and "retribution" or "devotion" end
+    if aura=="auto" then
+        if s.pp then aura="off"
+        elseif s.role=="tank" and s.known.devotion then aura="devotion"
+        elseif s.known.sanctity then aura="sanctity"
+        elseif s.known.retribution then aura="retribution"
+        elseif s.known.devotion then aura="devotion"
+        else aura="concentration" end
+    end
     if aura~="off" and s.hasAura==false and available(s,aura) then return aura,"AURA" end
-    local blessing=s.cfg.blessing
+    if s.pp and s.cfg.blessing=="auto" then return end
+    local blessing=s.preferredBlessing or s.cfg.blessing
     if blessing~="off" and s.blessed==false and available(s,blessing) then return blessing,"BLESS" end
 end
 
 local function damageSeal(s)
     local choice=s.cfg.seal
     if choice=="auto" then
+        if s.role=="shock" and s.known.righteous and not s.cfg.echo then return "righteous" end
+        if s.cfg.role=="tank" and s.cfg.taunt and not s.cfg.offtank and s.grouped and not s.hold and s.known.furySeal then return "furySeal" end
         local current=s.active=="command" or s.active=="righteous"
         if s.cfg.automatic then
             -- Never waste an active seal after a weapon swap. Re-evaluate
@@ -124,7 +136,8 @@ end
 local function support(s)
     if s.cfg.seal~="auto" or not s.combat or s.hold or (s.ttk and s.ttk<6) then return end
     if s.active and s.active~="righteous" and s.active~="command" and s.active~="crusader" then return end
-    if s.cfg.strategy=="aoe" and s.pack and s.shieldEquipped and s.known.furySeal then
+    if s.cfg.role=="tank" and s.cfg.taunt and s.grouped then return end
+    if s.cfg.strategy=="aoe" and not s.cfg.offtank and s.pack and s.shieldEquipped and s.known.furySeal then
         return "furySeal","GUARD"
     end
     if s.cfg.strategy=="speed" then return end
@@ -138,6 +151,7 @@ end
 -- Restrict live spell queries to candidates for this particular pull.
 function ns.CheckSeals(s,check)
     if s.active==nil or s.cfg.seal=="manual" or closing(s) then return end
+    if s.echoReturn then check(s,s.echoReturn) end
     if s.resumeDamage then
         local preferred=damageSeal(s)
         if preferred then check(s,preferred) end
@@ -152,14 +166,17 @@ function ns.CheckSeals(s,check)
     end
     local preferred=damageSeal(s)
     if preferred and (preferred~=s.active or s.left and s.left<=s.cfg.refresh) then check(s,preferred) end
-    if s.cfg.echo and not s.hold and s.echoKnown and s.commandStacks and s.righteousStacks then
-        if s.active=="command" and s.commandStacks==3 and preferred~="righteous" then check(s,"righteous") end
-        if s.active=="righteous" and s.righteousStacks==3 and preferred~="command" then check(s,"command") end
+    if s.cfg.echo and s.role~="tank" and not s.hold and s.echoKnown and s.commandStacks and s.righteousStacks then
+        if s.active=="command" and s.commandStacks>=(s.cfg.echoAt or 3) and preferred~="righteous" then check(s,"righteous") end
+        if s.active=="righteous" and s.righteousStacks>=(s.cfg.echoAt or 3) and preferred~="command" then check(s,"command") end
     end
 end
 
 local function sealPlan(s)
     if s.active==nil or s.cfg.seal=="manual" then return end
+    if s.echoReturn and available(s,s.echoReturn) and s.cost[s.echoReturn] and not saving(s,s.echoReturn) then
+        return s.echoReturn,"ECHO_BACK"
+    end
     if s.resumeDamage then
         local preferred=damageSeal(s)
         if preferred and s.cost[preferred] and not saving(s,preferred) then return preferred,"SEAL" end
@@ -173,19 +190,19 @@ local function sealPlan(s)
     -- A visible Crusader debuff, including another Paladin's, suppresses
     -- another opener. A fresh success waits for aura delivery before retry.
     local needsMark=not s.mark and (not s.judged or s.mark==false and s.retryMark)
-    if ns.Long(s) and s.cfg.opener and needsMark and s.known.judge and s.known.crusader
+    if ns.Long(s) and s.cfg.opener and preferred~="furySeal" and needsMark and s.known.judge and s.known.crusader
         and (not s.targetHP or s.targetHP>.35) and not saving(s,"crusader") then
         if s.active=="crusader" then return "crusader","OPEN" end
         if s.cool.judge==true and available(s,"crusader") then return "crusader","OPEN" end
     end
     if not preferred then return end
-    if s.cfg.echo and s.echoKnown~=false and not s.hold and s.known.command and s.known.righteous and
+    if s.cfg.echo and s.role~="tank" and s.echoKnown~=false and not s.hold and s.known.command and s.known.righteous and
         (preferred=="command" or preferred=="righteous") and s.commandStacks and s.righteousStacks then
         if s.active=="command" and s.righteousStacks>0 or
            s.active=="righteous" and s.commandStacks>0 then return s.active,"SEAL" end
-        if s.active=="command" and s.commandStacks==3 and not saving(s,"righteous") then
+        if s.active=="command" and s.commandStacks>=(s.cfg.echoAt or 3) and not saving(s,"righteous") then
             return "righteous","ECHO"
-        elseif s.active=="righteous" and s.righteousStacks==3 and not saving(s,"command") then
+        elseif s.active=="righteous" and s.righteousStacks>=(s.cfg.echoAt or 3) and not saving(s,"command") then
             return "command","ECHO"
         end
     end
@@ -203,6 +220,8 @@ local function area(s)
     local cost=s.cost.consecrate
     if cost and s.maximum and cost/s.maximum>.09*count and s.cfg.strategy~="aoe" then worth=false end
     if worth and available(s,"consecrate") and not saving(s,"consecrate") then return "consecrate","AREA" end
+    if worth and s.undeadOrDemon and s.moving==false and available(s,"holyWrath")
+        and s.cost.holyWrath and not saving(s,"holyWrath") then return "holyWrath","WRATH" end
     if s.twoHand~=true and available(s,"cleave") and not saving(s,"cleave") then return "cleave","AREA" end
 end
 
@@ -232,6 +251,13 @@ function ns.Choose(s)
     if not dying then
         key,why=preparation(s)
         if key then return key,why end
+        if s.combat and not s.hold and s.cfg.role=="tank" and s.cfg.taunt and not s.cfg.offtank and s.lostAggro then
+            if s.active=="furySeal" and available(s,"judge") and not saving(s,"judge") then return "judge","TAUNT" end
+            if available(s,"swift") and not saving(s,"swift") then return "swift","TAUNT" end
+        end
+        if s.combat and s.role=="tank" and (s.cfg.role=="tank" or s.heldByPlayer) and not s.hold
+            and s.melee and s.shieldEquipped and s.holyShieldUp==false and available(s,"holyShield")
+            and not saving(s,"holyShield") then return "holyShield","BLOCK" end
         local seal,reason=sealPlan(s)
         if seal and available(s,seal) then
             if s.active~=seal then return seal,reason end
@@ -258,14 +284,24 @@ function ns.Choose(s)
             if not saving(s,"judge") then return "judge","JUDGE" end
             conserve=true
         end
+        local ground=s.cfg.ground and s.combat and not s.hold and not s.pack and s.melee and not s.areaBlocked
+            and not s.nearbyControl and s.mana and s.maximum and s.mana*100>=s.maximum*s.cfg.groundMana
+            and available(s,"consecrate") and s.cost.consecrate and not saving(s,"consecrate")
+        if ground and s.role=="shock" then return "consecrate","GROUND" end
         if available(s,"strike") then
             if not saving(s,"strike") then return "strike","STRIKE" end
             conserve=true
+        elseif not s.known.strike and available(s,"crusaderStrike") and not saving(s,"crusaderStrike") then
+            return "crusaderStrike","CRUSADER"
+        end
+        if s.role~="tank" and available(s,"holyShock") and s.cost.holyShock and not saving(s,"holyShock") then
+            return "holyShock","SHOCK"
         end
         if s.cfg.exorcism and s.undeadOrDemon and available(s,"exorcism") and not s.hold then
             if not saving(s,"exorcism") then return "exorcism","EXORCISE" end
             conserve=true
         end
+        if ground then return "consecrate","GROUND" end
     end
     if s.cfg.swings and s.melee and s.active and s.known[s.active] then
         if dying then return s.active,"CLOSE" end

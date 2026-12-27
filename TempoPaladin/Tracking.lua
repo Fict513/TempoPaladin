@@ -47,6 +47,7 @@ function ns.TrackSwing(duration,kind)
         swingConfirmed=lastSwing and math.abs(now-lastSwing-swingDuration)<=.20
             and math.abs(swingDuration-duration)<=.20 or false
         swingEnd,swingDuration,lastSwing=now+duration,duration,now
+        ns.EchoSwing()
     end
 end
 function ns.ManaSpent(amount)
@@ -181,6 +182,8 @@ function ns.Track(s,now)
         elseif cfg.mode~="boss" and (cfg.autoPack or cfg.strategy=="aoe") then s.enemies=count(s,minEnemies) end
         s.pack=not s.areaBlocked and s.enemies and s.enemies>=minEnemies or false
         if s.pack and (not cfg.automatic or s.manualCount) and s.combat and s.melee and not s.hold then
+            s.nearbyControl=nearbyControl(s.known.strike)
+        elseif cfg.ground and not s.pack and s.combat and s.melee and not s.hold then
             s.nearbyControl=nearbyControl(s.known.strike)
         end
     end

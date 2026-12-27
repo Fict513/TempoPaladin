@@ -80,6 +80,7 @@ local function firstSample(s)
     if not family or not level or level<=0 or not playerLevel or playerLevel<1 then return end
     local trial=table.concat({family,level,playerLevel,s.cfg.seal,s.cfg.targets},":")
     if s.cfg.automatic then trial=trial..":auto" end
+    if s.role and s.role~="ret" then trial=trial..":"..s.role end
     return guid,trial..":"..s.cfg.strategy,trial,family,level,playerLevel
 end
 

@@ -30,9 +30,10 @@ function pages.overview(p)
     text(p,282,279,408,L.aura.."    "..L[ns.db.aura].."      "..L.blessing.."    "..L[ns.db.blessing])
     text(p,282,306,408,L.survival.."    "..(ns.db.survival and ns.db.healAt.."%" or L.OFF).."      "..L.stun.."    "..L[ns.db.stun])
     text(p,185,340,505,ns.CompanionHint() or L.manualHint,"muted",14,50)
-    toggleLock(p,185,410,161)
-    button(p,"center",357,410,161,L.center,"center")
-    button(p,"training",529,410,161,L.training,"training")
+    toggleLock(p,185,410,119)
+    button(p,"center",314,410,119,L.center,"center")
+    button(p,"training",443,410,119,L.training,"training")
+    button(p,"guides",572,410,119,L.guides,"panel guides",false,"gold")
 end
 function pages.strategy(p)
     local cfg=ns.db
@@ -253,6 +254,7 @@ local function create()
     local p=ui.window("TempoPaladinPanel",720,500)
     p.tabs={}
     p.version=C_AddOns and C_AddOns.GetAddOnMetadata and C_AddOns.GetAddOnMetadata("TempoPaladin","Version")
+    if p.version then p.version=p.version.." r2" end
     local art=p:CreateTexture(nil,"BACKGROUND")
     art:SetAllPoints(p)
     if art:SetTexture("Interface\\AddOns\\TempoPaladin\\Media\\PanelGilded.tga")==false then
@@ -303,8 +305,9 @@ function ns.RefreshPanel()
     button(p,"close",667,15,32,"X",function() p:Hide() end,false,"gold")
     text(p,24,456,125,"WoW Forever","muted",13)
     for i,title in ipairs(L.panelTabs) do
-        local tool=ns.StudioTitle(p.page)
-        local active=p.page==title:lower() or title=="Cadence" and tool~=nil
+        local guide=ns.GuideTitle(p.page)
+        local tool=guide or ns.StudioTitle(p.page)
+        local active=p.page==title:lower() or (guide and title=="Overview" or not guide and title=="Cadence" and tool~=nil)
         p.tabs[title:lower()].update(active)
         if active then text(p,184,77,350,tool or title,"white",22,36) end
     end

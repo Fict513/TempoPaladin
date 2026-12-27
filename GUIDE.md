@@ -1,15 +1,15 @@
-# TempoPaladin 16.1.0 · Auto leveling
+# TempoPaladin 16.1.0 · Revision 2
 
 **WoW Forever · Paladin leveling from 1 to 60 · Interface 16001**
 
-[📦 Download 16.1.0](https://github.com/Fict513/TempoPaladin/releases/download/v16.1.0/TempoPaladin-16.1.0-WoW-Forever.zip) · [Illustrated setup](README.md) · [First pull](#first-pull) · [Leveling decisions](#leveling-decisions) · [Previous version](https://github.com/Fict513/TempoPaladin/releases/tag/v16.0.0)
+[📦 Download 16.1.0 r2](https://github.com/Fict513/TempoPaladin/releases/download/v16.1.0-r2/TempoPaladin-16.1.0-r2-WoW-Forever.zip) · [Illustrated setup](README.md) · [First pull](#first-pull) · [Talent plans](#talent-plans-and-gear) · [Group tools](#group-tools) · [Leveling decisions](#leveling-decisions) · [Original 16.1.0](https://github.com/Fict513/TempoPaladin/releases/tag/v16.1.0)
 
 TempoPaladin shows the next action to consider. You choose the target and press every ability yourself. The controls are in English. Your client supplies the spell names and icons.
 
 ## ⚡ Start Auto leveling
 
 1. Close WoW. Move your previous TempoPaladin folder outside AddOns and keep it as a backup. Extract the ZIP into `_forever_\Interface\AddOns`. Check for a single `TempoPaladin\TempoPaladin.toc` inside AddOns.
-2. Enable TempoPaladin at character selection and log in on a Paladin. **Upgrading?** Type `/tpal auto on` once per Paladin. Repeat this after loading a profile saved before 16.1. New characters with no saved settings start with Auto enabled.
+2. Enable TempoPaladin at character selection and log in on a Paladin. Use `/tpal check` and look for **16.1.0 loaded · r2**. Existing 16.1.0 characters keep their Auto setting. New characters start with Auto enabled. Use `/tpal auto on` after upgrading from before 16.1 or loading an older profile if you want automatic fight detection.
 3. Target a hostile NPC. Try `/tpal auto` to see the current plan or `/tpal why` to learn why a spell is showing. Click **Auto leveling** in `/tpal` to toggle it.
 
 ![Simulated Overview panel with Auto leveling selected](pictures/overview.png)
@@ -28,6 +28,60 @@ TempoPaladin shows the next action to consider. You choose the target and press 
 **Take control.** Use `/tpal auto off` to return to your saved fight type and strategy. Picking a fight type or strategy yourself also turns Auto off. A numeric target count overrides detection until you use `/tpal targets auto`. Your seal preference, survival settings, Hold and mana floor still apply.
 
 **Check the pull.** Auto skips detected pack advice if threat, range or crowd control is unclear on nearby tracked enemies. It cannot see every enemy or recognize every control effect. Check before using an area attack. A manually specified pack is your call.
+
+## Talent plans and gear
+
+Between fights, open **Overview → Guides** or type `/tpal guides`. The **Guides** tab sets your **combat role**. **Talents**, **Gear** and **Bags** share a separate **build goal**. For example, `/tpal plan tank` lets you plan a Protection build while you keep fighting as Retribution.
+
+<img src="pictures/guides.png" alt="Guides with Auto role, spell keys, rank checks and trainer prices" width="720">
+
+| Goal | Type in chat | Leveling path | Level 60 |
+| --- | --- | --- | --- |
+| Retribution | `/tpal plan ret` | Melee and seals | 15/5/31 |
+| Shockadin | `/tpal plan shock` | Level as Retribution, then review a respec at 60 | 23/0/28 |
+| Protection | `/tpal plan tank` | Shield and threat | 0/35/16 |
+
+**Talents** starts at level 10. Read the highlighted row for your level. A rank such as **1 / 2** means the first of two points in that talent. Use **Previous** and **Next** to browse, **My level** to return and **Level 60** for the complete build in Holy / Protection / Retribution order. Check prerequisites in your own tree. The guide follows a suggested sequence even if you spent points differently.
+
+<img src="pictures/plan.png" alt="Level 20 highlighted on the Retribution talent plan" width="720">
+
+**Gear** lists suggested pre-raid items by slot. Try `/tpal gear ret`, `/tpal gear shock` or `/tpal gear tank`. Click a name for its source. Hover to inspect the item or Shift-click to insert a link in an open chat box when available. **Alternates** changes the rows with a second option. A green **Equipped** label means a matching item ID was found. Verify actual stats and availability in game.
+
+<img src="pictures/gear.png" alt="Gear list with item names and sources, page controls and alternate choices" width="720">
+
+**Bags** opens with `/tpal raidcheck` or `/tpal bags`. Green labels indicate a detected effect, numbers show quantities in your bags and **?** indicates missing data. Use **Refresh** after restocking. Type `/tpal reagents` to check Symbols of Kings and Divinity. Use `/tpal reagents off` to silence login and vendor reminders.
+
+### At a trainer
+
+1. Start with `/tpal training` for the upgrade checklist. Level-up reminders can include a suggested talent point and a class quest reminder. Turn these hints off with `/tpal levelTips off`.
+2. Visit a Paladin trainer. Use `/tpal trainer` to review saved prices for relevant upgrades the trainer showed you. Prices can be incomplete or out of date. Check the purchase price in game.
+3. After learning a rank, use `/tpal ranks` to check readable direct spell slots. Macros are skipped for this check. Replace any outdated ranks yourself and keep intentional downranks. Use `/tpal rankAlerts off` to silence alerts.
+4. Leave `/tpal keyHints on` to see a key on the HUD when a standard action bar has a readable binding for the exact suggested rank. A macro must resolve to that spell. Custom bars or hidden information can leave the key blank.
+
+### Combat role and spell settings
+
+- `/tpal role auto` looks for Holy Shield with an equipped shield, then Holy Shock, then falls back to Retribution. Use `/tpal role ret`, `/tpal role shock` or `/tpal role tank` to set it yourself. Type `/tpal role` to see both role and build goal. The separate `/tpal auto on` switch adapts to each fight.
+- Shockadin favors Righteousness with automatic seals and Echo swaps off. Protection can prompt Holy Shield and check Righteous Fury. Other situational cues include Holy Shock, Crusader Strike when Holy Strike is unknown and Holy Wrath against appropriate packs. See `/tpal why` for the current reason.
+- `/tpal blessing auto` adapts your personal blessing to your role. You can choose `might`, `wisdom`, `kings` or `off` instead. `/tpal renew off` disables the two-minute refresh reminder. Additional aura choices include `/tpal aura sanctity`, `/tpal aura concentration` and `/tpal aura resistance` for fire resistance.
+- `/tpal echo on` enables optional Echo swaps. Use `/tpal echoAt 3` to set the threshold from one to three stacks. After a matching swap and swing, a return cue requires readable confirmation that the previous stacks cleared.
+- `/tpal ground on` allows a single-target Consecration suggestion in melee. The initial threshold is `/tpal groundMana 70` and your reserve still applies. It starts off. Check for nearby enemies and crowd control before casting.
+
+## Group tools
+
+Use `/tpal party` outside combat. **Group dispels** and **Taunt hints** start off. **Preview dispels** or `/tpal raidtest` shows sample indicators. Repeat the command to close the preview.
+
+<img src="pictures/party.png" alt="Group page with dispels, threat, PallyPower, off-tank, taunt and blessing controls" width="720">
+
+| Command | What to look for |
+| --- | --- |
+| `/tpal groupCues on` | **P** in green means poison, **D** in amber means disease, **M** in blue means magic with Cleanse learned. In a party, **\*** means you and 1–4 identify other members. In a raid, numbers follow roster positions 1–40. You target and cast. |
+| `/tpal buffs` | Check party members or your raid subgroup for readable missing blessings. |
+| `/tpal followPP on` | When grouped with PallyPower loaded, defer automatic aura and blessing choices to it. This local check does not exchange assignments. Use `/tpal followPP off` for personal reminders. |
+| `/tpal threat auto` | Show readable target threat for Protection in a group, including your party or raid subgroup. Choose `on` for other roles or `off` to hide the threat line. |
+| `/tpal taunt on` | Requires explicit `/tpal role tank`. Automatic seal choices can prepare Fury. A taunt hint requires a confirmed loss of aggro. Check who should tank before judging Fury or using Swift Judgement. |
+| `/tpal offtank on` | Suppress taunt hints and avoid Judgement when you do not have confirmed aggro in a group. |
+
+Hidden auras and unavailable threat data can leave indicators blank. Check your unit frames. The addon does not cast, select targets, buy spells, spend talent points, equip items or edit action bars.
 
 ## Cadence for solo leveling
 
@@ -122,7 +176,7 @@ The gold bar tracks the current seal. The blue bar shows mana and the white line
 
 **Fight length.** The estimate needs two readable health drops over at least 0.75 seconds. Healing, a change of target, hidden data or four seconds without further damage clears it. On a short pull the addon may recommend finishing with auto-attacks. On a long pull it can prepare Crusader, suggest Judgement, then switch to a damage seal. A visible Crusader debuff suppresses another opener. Sacred Arbiter can prompt Holy Strike near expiry. Disable this plan with `/tpal opener off`.
 
-**Seals.** The `/tpal seal auto` preference lets the addon recommend damage and recovery seals. With Auto leveling enabled, it favors learned Command for a confirmed two-hander at 3.4 seconds or slower. It leaves utility Judgements to you. Judging Fury can taunt. Use `/tpal seal manual` to manage changes, or specify `righteous`, `command`, `light`, `wisdom` or `fury`. With Unsealed Wrath, try `/tpal echo on` for swaps at three readable stacks. The swap suggestion is off by default.
+**Seals.** The `/tpal seal auto` preference lets the addon recommend damage and recovery seals. With Auto leveling enabled, it favors learned Command for a confirmed two-hander at 3.4 seconds or slower. It leaves utility Judgements to you. Judging Fury can taunt. Use `/tpal seal manual` to manage changes, or specify `righteous`, `command`, `light`, `wisdom` or `fury`. With Unsealed Wrath, try `/tpal echo on` for swaps at the configured threshold, initially three stacks. The swap suggestion is off by default.
 
 **Mana.** A 10% minimum applies to optional damage by default. A readable healing cost can raise the reserve. Use `/tpal adaptiveMana off` for a fixed minimum or `/tpal reserve 0` to turn it off. A missing cost leaves only the current mana percentage to compare. A positive reserve blocks optional spending when mana is hidden. Survival and seal upkeep can still take priority. The five-second window starts after a successful spell with a known positive cost. A low-mana reminder can appear for up to 12 seconds after combat. Use `/tpal rest off` to hide it.
 
@@ -140,6 +194,11 @@ The gold bar tracks the current seal. The blue bar shows mana and the white line
 
 ## Live checklist and rollback
 
-The installable ZIP passed static checks and all 17 offline Lua suites, including 2,880 Auto leveling decisions across levels 1–60. Verify learned ranks and item tooltips, an ordinary pull, an elite and a safe pack in the client. Check timers, movement, an interrupted heal, controller navigation and saved preferences after reload. Live performance and DPS remain unmeasured.
+The installable ZIP passed static checks and all 20 offline Lua suites, including 2,880 Auto leveling decisions across levels 1–60. Verify the highlighted talent, trainer prices, spell keys, dispel preview, learned ranks and item tooltips, an ordinary pull, an elite and a safe pack in the client. Check timers, movement, an interrupted heal, controller navigation and saved preferences after reload. Live performance and DPS remain unmeasured.
 
-Disable TempoPaladin in the addon list to stop using it. To revert, close WoW and move the current TempoPaladin folder outside AddOns before extracting the [16.0.0 archive](https://github.com/Fict513/TempoPaladin/releases/download/v16.0.0/TempoPaladin-16.0.0-WoW-Forever.zip). Back up the character's `SavedVariables\TempoPaladin.lua` to preserve preferences.
+Disable TempoPaladin in the addon list to stop using it. To revert, close WoW and move the current TempoPaladin folder outside AddOns before extracting the [original 16.1.0 archive](https://github.com/Fict513/TempoPaladin/releases/download/v16.1.0/TempoPaladin-16.1.0-WoW-Forever.zip). Back up the character's `SavedVariables\TempoPaladin.lua` to preserve preferences.
+
+
+## Credits
+
+Talent, gear and consumable data adapted from **ForeverRet 1.2.0** by Sebastian under the [MIT license](TempoPaladin/ForeverRet-LICENSE.txt). The notice is included in the addon ZIP.

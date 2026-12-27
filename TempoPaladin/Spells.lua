@@ -20,12 +20,15 @@ ns.ranks={
     flash={19750,19939,19940,19941,19942,19943},
     protection={498,5573}, shield={642,1020}, hands={633,2800,10310},
     holyShield={20925,20927,20928,1239570},purify={1152},cleanse={4987},
+    holyShock={1311606,20473,20929,20930},holyWrath={2812,10318},crusaderStrike={35395},
+    swift={1310994},bulwark={1311015},kings={20217},sanctity={20218},concentration={19746},
+    resistance={19891,19899,19900},rf={25780},
 }
 ns.spells={"righteous","command","crusader","judge","strike","wrath","consecrate",
     "cleave","exorcism","stun","devotion","retribution","might","wisdom",
     "holy","flash","protection","shield","hands","lightSeal","wisdomSeal","justiceSeal","furySeal",
-    "holyShield","purify","cleanse"}
-ns.enemy={strike=true,judge=true,stun=true,wrath=true,exorcism=true,cleave=true}
+    "holyShield","purify","cleanse","holyShock","holyWrath","crusaderStrike","swift","bulwark","kings","sanctity","concentration","resistance","rf"}
+ns.enemy={strike=true,judge=true,stun=true,wrath=true,exorcism=true,cleave=true,holyShock=true,crusaderStrike=true,swift=true}
 ns.seals={"command","righteous","crusader","lightSeal","wisdomSeal","justiceSeal","furySeal"}
 
 -- Base amounts in the 1.60.1 spell data. Never presented as effective healing.

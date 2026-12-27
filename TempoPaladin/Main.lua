@@ -17,6 +17,8 @@ local common={
     "ADDON_RESTRICTION_STATE_CHANGED","UI_SCALE_CHANGED",
     "PLAYER_SWING","NAME_PLATE_UNIT_ADDED","NAME_PLATE_UNIT_REMOVED","PARTY_KILL","ITEM_DATA_LOAD_RESULT",
     "PLAYER_XP_UPDATE","GROUP_ROSTER_UPDATE","BAG_UPDATE_DELAYED","UNIT_AURA","UNIT_THREAT_SITUATION_UPDATE",
+    "TRAINER_SHOW","TRAINER_UPDATE","MERCHANT_SHOW","ACTIONBAR_SLOT_CHANGED","UPDATE_BINDINGS","UPDATE_MACROS",
+    "ACTIONBAR_PAGE_CHANGED","UNIT_THREAT_LIST_UPDATE",
 }
 local player={"UNIT_POWER_UPDATE","UNIT_MAXPOWER","UNIT_DISPLAYPOWER",
     "UNIT_SPELLCAST_SUCCEEDED","UNIT_SPELLCAST_FAILED_QUIET","UNIT_ATTACK_SPEED"}
@@ -47,6 +49,7 @@ local function schedule(at)
 end
 
 local function hide()
+    ns.PartyReset()
     ns.last,ns.key,ns.reason=nil,nil,"HIDDEN"
     ns.Hide()
     schedule(nil)
@@ -59,9 +62,12 @@ update=function()
         refresh=false
         ns.InvalidateBuffs()
         ns.RefreshBook()
+        ns.MarkBars(true)
+        ns.PartyReset()
         if not InCombatLockdown() then ns.CompanionRefresh() end
         ns.RefreshControls()
     end
+    if ns.db.enabled and not InCombatLockdown() then ns.ScanBars() end
     ns.TrainingHint()
     if not ns.db.enabled then return hide() end
     if ns.db.unlocked and not InCombatLockdown() then return ns.Preview() end
@@ -93,11 +99,16 @@ update=function()
     s.nextKey,s.laterKey,s.thirdKey,s.fourthKey=ns.ForecastQueue(s,key,reason)
     ns.last,ns.key,ns.reason=s,key,reason
     ns.Observe(s,key,reason,now)
+    ns.PartyDisplay(s)
     ns.Render(s,key,reason)
     if s.expires then consider(s.expires-ns.db.refresh) consider(s.expires) end
     consider(s.castEnd)
     consider(s.sealCheck)
     consider(s.packCheckAt)
+    consider(s.threatEnd)
+    consider(s.blessingRefresh)
+    consider(s.procEnd)
+    consider(s.echoReturnEnd)
     consider(s.responseAt) consider(s.quiet) consider(s.recheck)
     consider(s.personalEnd)
     consider(s.markEnd) consider(s.forbearanceEnd) consider(s.holyShieldEnd)
@@ -166,6 +177,14 @@ events:SetScript("OnEvent",function(self,event,unit,second,third)
         return
     end
     if event=="PLAYER_LOGIN" then self:UnregisterEvent(event) return start() end
+    if event=="GROUP_ROSTER_UPDATE" then ns.PartyReset() ns.InvalidateBuffs() end
+    if event=="TRAINER_SHOW" or event=="TRAINER_UPDATE" then return ns.ScanTrainer() end
+    if event=="MERCHANT_SHOW" then return ns.ReagentCheck(event) end
+    if event=="ACTIONBAR_SLOT_CHANGED" or event=="UPDATE_BINDINGS" or event=="UPDATE_MACROS" or event=="ACTIONBAR_PAGE_CHANGED" then
+        ns.MarkBars()
+        if ns.db.enabled then queue() end
+        return
+    end
     if event=="UNIT_COMBAT" then
         if ns.db.enabled and ns.Readable(unit) and unit=="target" and ns.Disruption(second) then queue() end
         return
@@ -175,7 +194,10 @@ events:SetScript("OnEvent",function(self,event,unit,second,third)
         if event~="PLAYER_XP_UPDATE" or ns.Readable(unit) and unit=="player" then ns.SampleXP() end
         if event=="PLAYER_XP_UPDATE" then return end
     end
-    if event=="BAG_UPDATE_DELAYED" then return ns.CheckSupplies() end
+    if event=="BAG_UPDATE_DELAYED" then
+        if not InCombatLockdown() and ns.panel and ns.panel.page=="bags" and ns.panel:IsShown() then ns.RefreshPanel() end
+        return ns.CheckSupplies()
+    end
     if event=="PLAYER_TARGET_CHANGED" then ns.PullTargetChanged() end
     if event=="ADDON_RESTRICTION_STATE_CHANGED" or event=="PLAYER_LEAVING_WORLD" then ns.MeterReset() end
     if event=="PLAYER_DEAD" or event=="PLAYER_ENTERING_WORLD"
@@ -191,9 +213,10 @@ events:SetScript("OnEvent",function(self,event,unit,second,third)
     elseif event=="NAME_PLATE_UNIT_ADDED" or event=="NAME_PLATE_UNIT_REMOVED" then
         if not ns.Plate(event,unit) or not (ns.db.automatic or ns.db.autoPack or ns.db.strategy=="aoe" or
             ns.db.mode=="pack" or ns.db.targets>1) then return end
-    elseif event=="UNIT_THREAT_SITUATION_UPDATE" then
-        if not ns.db.automatic or not InCombatLockdown() or not ns.Readable(unit) or
-            (unit~="player" and unit~="target" and not ns.TracksPlate(unit)) then return end
+    elseif event=="UNIT_THREAT_SITUATION_UPDATE" or event=="UNIT_THREAT_LIST_UPDATE" then
+        if not InCombatLockdown() or not ns.Readable(unit) or type(unit)~="string" then return end
+        if unit~="player" and unit~="target" and not ns.TracksPlate(unit) and
+            not unit:match("^party%d+$") and not unit:match("^raid%d+$") then return end
     elseif event=="PARTY_KILL" then
         ns.RecordKill(unit,second)
         return
@@ -224,6 +247,7 @@ events:SetScript("OnEvent",function(self,event,unit,second,third)
     end
     if event=="PLAYER_ENTERING_WORLD" then
         outside=false
+        ns.ReagentCheck(event)
         ns.MeterReset()
         ns.CheckSupplies()
     elseif event=="PLAYER_REGEN_DISABLED" then
@@ -247,8 +271,9 @@ events:SetScript("OnEvent",function(self,event,unit,second,third)
         if not InCombatLockdown() then ns.InitMinimap() ns.RefreshControls() end
     elseif event=="UNIT_AURA" then
         if not ns.Readable(unit) then return end
+        local group=ns.GroupDirty(unit)
         if unit=="player" or unit=="target" then ns.InvalidateBuffs(unit)
-        elseif not ns.last or not (ns.last.pack or ns.last.areaBlocked) or not ns.TracksPlate(unit) then return end
+        elseif not group and (not ns.last or not (ns.last.pack or ns.last.areaBlocked) or not ns.TracksPlate(unit)) then return end
     elseif event=="SPELL_DATA_LOAD_RESULT" then
         if not ns.SpellLoaded(unit,second) then return end
         refresh=true
