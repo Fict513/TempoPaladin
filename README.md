@@ -1,4 +1,4 @@
-# TempoPaladin
+# <img src="pictures/icon.png" width="48" height="48" align="absmiddle" alt="Gold hammer"> TempoPaladin
 
 TempoPaladin shows which spell to use next in **WoW Forever**. You cast it yourself.
 

@@ -1,4 +1,4 @@
-# TempoPaladin · Your first fight
+# <img src="pictures/icon.png" width="44" height="44" align="absmiddle" alt="TempoPaladin"> Your first fight
 
 You can use the default settings.
 

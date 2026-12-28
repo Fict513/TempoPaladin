@@ -1,5 +1,7 @@
 # TempoPaladin 17.0.0
 
+<img src="https://raw.githubusercontent.com/Fict513/TempoPaladin/v17.0.0/pictures/icon.png" width="56" height="56" alt="TempoPaladin gold hammer">
+
 [**Download TempoPaladin for WoW Forever**](https://github.com/Fict513/TempoPaladin/releases/download/v17.0.0/TempoPaladin-17.0.0-WoW-Forever.zip)
 
 The big icon shows your next spell. You press the key.
