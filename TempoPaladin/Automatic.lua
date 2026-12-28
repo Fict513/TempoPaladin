@@ -5,37 +5,88 @@ local L=ns.L
 -- gets one read-only overlay shared by snapshots with the same plan.
 local plans={}
 local lowHP,lowMana,recoverySeal,since,confirmed
-local echoFrom,echoTo,echoSwing,echoUntil
-function ns.ResetAutomatic()
+-- Public aura IDs from ForeverRet Data.lua. Fury is deliberately excluded:
+-- a tank's taunt seal must never enter a damage twist.
+ns.echoIDs={command=1311703,righteous=1311704,justiceSeal=1311705,lightSeal=1328198,wisdomSeal=1328206}
+local twist,building,avoidAt
+function ns.ResetAutomatic(reason)
     lowHP,lowMana,recoverySeal,since,confirmed=nil,nil,nil,nil,nil
-    echoFrom,echoTo,echoSwing,echoUntil=nil,nil,nil,nil
+    if reason~="settings" or not InCombatLockdown() then twist,building,avoidAt=nil,nil,nil end
 end
 
--- Track only a swap the player actually cast in response to an Echo cue.
--- A swing alone is insufficient. Both stack readings must be public and
--- the original stacks must have been consumed before suggesting a return.
-function ns.EchoSwing()
-    if echoFrom and ns.last and ns.last.active==echoTo then echoSwing=true end
+-- PLAYER_SWING is a clock, not proof of a hit. Require both an eligible
+-- main-hand swing and consumption of the old public stack. A short swing,
+-- avoidance, or an event simultaneous with the seal cast cannot confirm it.
+function ns.EchoMiss()
+    avoidAt=GetTime()
+    if twist and not twist.returning then
+        twist.swung=false
+        twist.deadline=math.min(twist.limit,avoidAt+twist.speed+twist.grace)
+    end
+end
+function ns.EchoSwing(duration)
+    local s=ns.last
+    if not twist or twist.returning or not s or s.active~=twist.to or not s.melee then return end
+    local now=GetTime()
+    if now-twist.at<.25 or avoidAt and now-avoidAt<=.3 then return end
+    if duration<.6*twist.speed then return ns.EchoMiss() end
+    twist.swung=now
 end
 function ns.EchoSnapshot(s)
-    if not echoFrom then return end
-    if not s.cfg.echo or s.hold or not s.valid or not s.combat or not s.echoKnown or s.role=="tank"
-        or s.now>=echoUntil or s.active==nil or not s.commandStacks or not s.righteousStacks then
-        echoFrom=nil
-    elseif s.active==echoTo and echoSwing then
-        local count=echoFrom=="command" and s.commandStacks or s.righteousStacks
-        if count==0 then s.echoReturn,s.echoReturnEnd=echoFrom,echoUntil end
+    if not s.cfg.echo or s.cfg.seal=="manual" or not s.valid or not s.combat or not s.echoKnown or s.role=="tank" then
+        twist,building=nil,nil
+        return
+    end
+    if building and s.active==building.seal then
+        s.echoBuild,s.echoOther=building.seal,building.other
+    elseif s.active~=nil then building=nil end
+    local t=twist
+    if not t then return end
+    if s.active==t.to then t.seen=true
+    elseif s.active~=nil and (t.seen or s.now-t.at>1) then twist=nil return end
+    local count=s.echoStacks and s.echoStacks[t.from]
+    local released=t.seen and t.swung and s.now-t.swung<=1.6 and count==0
+        and (not t.stackEnd or s.now<t.stackEnd)
+    if not t.returning and (released or s.now>=t.deadline) then
+        if s.cfg.twistMode=="mana" then
+            -- Stay on the second seal until its own threshold is reached.
+            -- Timeout ends the guard without manufacturing an Echo hit.
+            if s.active==t.to then
+                building={seal=t.to,other=t.from}
+                s.echoBuild,s.echoOther=t.to,t.from
+            end
+            twist=nil
+            return
+        end
+        t.returning,t.deadline=true,s.now+4
+    end
+    if s.now>=t.deadline then twist=nil return end
+    s.twistGuard,s.echoReturnEnd=true,t.deadline
+    if s.hold or s.active~=t.to or count==nil then return end
+    s.echoFrom,s.echoTo=t.from,t.to
+    if t.returning then
+        s.echoPhase,s.echoReturn="RETURN",t.from
+    else
+        s.echoPhase="HIT"
     end
 end
 
 -- A utility seal applied independently belongs to the player. Only offer
 -- the return trip after a successful cast matching our own recovery cue.
 function ns.AutoSealCast(key)
-    if not key or key=="command" or key=="righteous" or key=="crusader" or key:match("Seal$") then
-        echoFrom=nil
-        if key and ns.db.echo and ns.last and ns.last.combat and ns.key==key and ns.reason=="ECHO"
-            and (ns.last.active=="command" or ns.last.active=="righteous") then
-            echoFrom,echoTo,echoSwing,echoUntil=ns.last.active,key,false,GetTime()+8
+    if key then ns.NoteCast(key) end
+    if key and (key=="command" or key=="righteous" or key=="crusader" or key:match("Seal$")) then
+        twist,building=nil,nil
+        local s=ns.last
+        if ns.db.echo and s and s.combat and s.valid and not s.hold and ns.echoIDs[s.active]
+            and ns.echoIDs[key] and ns.MatchedEchoCast(s,key) then
+            local now=GetTime()
+            local speed=math.min(6,math.max(1,s.speed or s.swingDuration or 3.6))
+            -- Allow a bounded round trip for a delayed stack update. This
+            -- extends the wait only, and can never predict a successful swing.
+            local grace=1+math.min(250,ns.NetworkMS(now) or 0)/1000
+            twist={from=s.active,to=key,at=now,speed=speed,grace=grace,deadline=now+speed+grace,limit=now+2*speed+grace,
+                stackEnd=s.echoExpires and s.echoExpires[s.active]}
         end
     end
     if not ns.db.automatic then return end

@@ -2,11 +2,12 @@
 ## Title: TempoPaladin
 ## IconTexture: Interface\AddOns\TempoPaladin\Media\Badge.tga
 ## Notes: Auto leveling, talent plans, gear and group advice for WoW Forever. You cast each spell. Open with /tpal.
-## Version: 16.1.0
-## X-Revision: 2
+## Version: 16.2.0-rc.1
+## X-Revision: 1
 ## SavedVariablesPerCharacter: TempoPaladinDB
 
 Locale.lua
+Release.lua
 Builds.lua
 Spells.lua
 Profiles.lua
@@ -18,7 +19,10 @@ Tracking.lua
 Paladin.lua
 Companion.lua
 Field.lua
+Supplies.lua
 Party.lua
+Group.lua
+GroupButtons.lua
 Roster.lua
 Comparison.lua
 PersonalMeter.lua
@@ -27,6 +31,8 @@ Routes.lua
 Precision.lua
 Workshop.lua
 Momentum.lua
+Native.lua
+HUD.lua
 Display.lua
 Reports.lua
 Minimap.lua

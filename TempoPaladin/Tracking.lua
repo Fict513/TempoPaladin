@@ -30,6 +30,8 @@ end
 
 function ns.ResetTracking(event)
     ns.ResetAutomatic()
+    if event=="ADDON_RESTRICTION_STATE_CHANGED" or event=="PLAYER_ENTERING_WORLD"
+        or event=="PLAYER_LEAVING_WORLD" or event=="off" then ns.ClearCasts() end
     ns.ClockReset(event)
     clear(target)
     ns.ClearSwing()
@@ -47,7 +49,7 @@ function ns.TrackSwing(duration,kind)
         swingConfirmed=lastSwing and math.abs(now-lastSwing-swingDuration)<=.20
             and math.abs(swingDuration-duration)<=.20 or false
         swingEnd,swingDuration,lastSwing=now+duration,duration,now
-        ns.EchoSwing()
+        ns.EchoSwing(duration)
     end
 end
 function ns.ManaSpent(amount)
@@ -181,10 +183,14 @@ function ns.Track(s,now)
         elseif cfg.mode=="pack" then s.enemies=3 s.assumedPack=true
         elseif cfg.mode~="boss" and (cfg.autoPack or cfg.strategy=="aoe") then s.enemies=count(s,minEnemies) end
         s.pack=not s.areaBlocked and s.enemies and s.enemies>=minEnemies or false
-        if s.pack and (not cfg.automatic or s.manualCount) and s.combat and s.melee and not s.hold then
-            s.nearbyControl=nearbyControl(s.known.strike)
-        elseif cfg.ground and not s.pack and s.combat and s.melee and not s.hold then
-            s.nearbyControl=nearbyControl(s.known.strike)
+        if s.combat and s.melee and not s.hold then
+            -- The selected unit may have no visible nameplate. Auto packs
+            -- already received a stricter check in count().
+            if s.pack and (not cfg.automatic or s.manualCount) or cfg.ground and not s.pack then
+                s.nearbyControl=controlled("target") or nearbyControl(s.known.strike)
+            elseif cfg.cockpit=="advanced" and not s.pack then
+                s.nearbyControl=controlled("target")
+            end
         end
     end
     if cfg.automatic then ns.AutoPlan(s) end

@@ -29,6 +29,7 @@ end
 function ns.Disruption(kind)
     if not ns.Readable(kind) or (kind~="MISS" and kind~="PARRY" and kind~="IMMUNE" and kind~="DODGE") then return end
     ns.ClearSwing()
+    ns.EchoMiss()
     disruption=GetTime()+min(.65,.25+ns.db.response/1000)
     return true
 end
@@ -105,30 +106,76 @@ function ns.ClockLines()
         "Target avoidance clears the clock. It cannot identify the attacker."}
 end
 
--- Offer only distinct actions already usable at this snapshot. Cumulative
--- spending, seal time, lifetime and the visible screen can each shorten it.
-local plans={BLOCK={"consecrate","judge","strike","exorcism"},AREA={"judge","strike","exorcism"},
-    JUDGE={"strike","exorcism"},STRIKE={"judge","exorcism"},FINISH={"judge","strike","exorcism"}}
-local function advanced(s,key,why)
-    local plan=plans[why]
-    if not plan or s.hold or not s.combat or not s.melee or s.cast or s.danger or not s.health or not s.targetHP
-        or not s.mana or not s.floor or not s.cost[key] or not s.left or s.nearbyControl or s.targetHP<=.08 then return end
-    local balance=s.mana-s.cost[key]
-    local a,b,c,d,n=nil,nil,nil,nil,0
-    for _,k in ipairs(plan) do
-        if n>=(ns.queueLimit or 0) then break end
-        if s.ready[k] and s.cost[k] and (k~="judge" or s.active=="command" or s.active=="righteous")
-            and (k~="exorcism" or s.undeadOrDemon and s.cfg.exorcism)
-            and (k~="consecrate" or s.pack and s.cfg.strategy=="aoe") then
-            local delay=(n+1)*1.5+s.cfg.response/1000
-            if balance-s.cost[k]<s.floor or delay+s.cfg.refresh>=s.left or s.ttk and delay>=s.ttk then break end
-            n,balance=n+1,balance-s.cost[k]
-            if n==1 then a=k elseif n==2 then b=k elseif n==3 then c=k else d=k end
-        end
+-- Use the same role rules at each projected time. Only include spells
+-- positively checked by the adapter. Timings never replace live readiness.
+-- Fallback lengths are from ForeverRet Data.lua, see ForeverRet-LICENSE.txt.
+local lengths={judge=10,strike=10,crusaderStrike=6,wrath=6,holyShock=15,exorcism=15,
+    holyShield=10,consecrate=8,holyWrath=60,cleave=math.huge}
+local function duration(s,key)
+    local learned=s.cfg.learnedCD
+    local value=type(learned)=="table" and learned[key]
+    if type(value)=="number" and value>1.6 and value<=3600 then return value end
+    return lengths[key]
+end
+local function advance(s,sim,slot,gcd,when)
+    local soonest=math.huge
+    for k,due in pairs(when) do
+        if k~="judge" then due=max(gcd,due) end
+        soonest=min(soonest,max(slot,due))
     end
+    -- Allow a short idle gap, but don't carry a snapshot far into a fight.
+    if soonest>max(slot,gcd)+1.5 or soonest>s.now+6 then return end
+    local delay=soonest-s.now
+    local horizon=delay+s.cfg.response/1000
+    if horizon+s.cfg.refresh>=sim.sealLife or s.ttk and horizon>=s.ttk then return end
+    sim.now,sim.left=soonest,sim.sealLife-delay
+    if s.ttk then sim.ttk=s.ttk-delay end
+    if s.markLeft then sim.markLeft=s.markLeft-delay end
+    if s.regenAt and soonest>=s.regenAt then sim.regenAt=false end
+    for k,due in pairs(when) do
+        sim.ready[k]=due<=soonest and (k=="judge" or gcd<=soonest)
+    end
+    return soonest
+end
+-- The projection is private to this synchronous chooser. No references to
+-- it escape into the live snapshot, reports or subsequent frames.
+local when,projection={},{}
+local sim=setmetatable({ready={},floor=0},projection)
+local function advanced(s,key,why)
+    local life=s.left or s.estimatedSealEnd and s.estimatedSealEnd-s.now
+    if not lengths[key] or why=="TAUNT" or why=="MARK" or not s.ready[key] or s.hold or not s.valid
+        or not s.combat or not s.melee or not s.health or not s.targetHP or s.targetHP<=.08 or not s.active
+        or not s.mana or not s.floor or not s.cost[key] or not life or s.nearbyControl or s.areaBlocked then return end
+    local a,b,c,d
+    for k in pairs(lengths) do
+        when[k],sim.ready[k]=nil,nil
+        if s.known[k] and s.cost[k] then when[k]=s.ready[k] and s.now or s.future[k] end
+    end
+    -- Reserve is checked against the whole sequence after each choice.
+    -- Never substitute an unrelated cheaper spell after a failed budget.
+    projection.__index=s
+    sim.sealLife,sim.mana=life,s.mana
+    sim.holyShieldUp,sim.ttk,sim.markLeft,sim.regenAt=nil,nil,nil,nil
+    local at,gcd=s.now,s.gcdEnd or s.now
+    for i=1,min(4,ns.queueLimit or 0) do
+        sim.mana=sim.mana-s.cost[key]
+        if sim.mana<s.floor then break end
+        when[key]=at+duration(s,key)
+        if key~="judge" then gcd=at+1.5 end
+        if key=="holyShield" then sim.holyShieldUp=true end
+        -- Judgement does not start or clear an existing global cooldown.
+        at=advance(s,sim,key=="judge" and at+.1 or gcd,gcd,when)
+        if not at then break end
+        key=ns.Choose(sim)
+        if not lengths[key] or not sim.ready[key] or sim.mana-s.cost[key]<s.floor then break end
+        if i==1 then a=key elseif i==2 then b=key elseif i==3 then c=key else d=key end
+    end
+    projection.__index=nil
     return a,b,c,d
 end
 function ns.ForecastQueue(s,key,why)
+    if why=="ECHO" then s.echoPhase,s.echoFrom,s.echoTo="UNLEASH",s.active,key end
+    if s.twistGuard or s.echoPhase then return end
     if s.cfg.cockpit=="minimal" or s.recheck or s.cast or s.danger then return end
     local a,b,c,d
     if s.cfg.cockpit=="advanced" then a,b,c,d=advanced(s,key,why)

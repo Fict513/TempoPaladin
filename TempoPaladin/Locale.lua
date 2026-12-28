@@ -226,7 +226,7 @@ ns.L={
     drag="Drag to move   ·   /tpal lock",noSpells="No learned icons",replay="Replay",replayHelp="Use /tpal replay 1–8 or /tpal replay off.",
     lockFirst="Enable and lock the HUD before replay.",empty="No completed fight yet.",
     details={
-        ECHO_BACK="Your previous Echo stacks cleared after the swing. Return to your original damage seal.",
+        ECHO_BACK="Return to the original seal after the release or the wait limit.",
         SHOCK="Holy Shock is ready against your hostile target and fits your mana budget.",
         CRUSADER="Use the learned Crusader Strike when Holy Strike is unavailable in your spellbook.",
         WRATH="Holy Wrath is ready for a nearby pack with an Undead or Demon target.",
@@ -247,7 +247,7 @@ ns.L={
         AURA="Choose an aura before the pull.",BLESS="Apply the selected blessing to yourself before pulling.",
         OPEN="Prepare Crusader for a longer fight.",MARK="Judge Crusader before changing to a damage seal.",
         EXTEND="Use Holy Strike with Sacred Arbiter before the Crusader effect expires.",
-        SEAL="Activate your damage seal.",ECHO="Three echoes are ready. Swap seals for the next swing.",
+        SEAL="Activate your damage seal.",ECHO="Echo is ready. Swap seals for the next swing.",
         REFRESH="Your seal is about to expire.",JUDGE="Judge your active seal. It stays up in Forever.",
         STRIKE="Holy Strike is ready in melee.",FINISH="The target has 20% health or less.",
         AREA="Check nearby enemies before using area damage on this pack.",

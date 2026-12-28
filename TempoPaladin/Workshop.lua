@@ -80,6 +80,15 @@ local function inputs()
         shield=t.shield,instant=t.instantWrath,arbiter=t.sacredArbiter,regen=0,casting=0,avoid=0,
         cfg={strategy=db.strategy,refresh=db.refresh,reserve=db.reserve,survival=db.survival,
             adaptiveMana=db.adaptiveMana,healAt=db.healAt,swings=true},seal=db.seal}
+    -- Freeze the character's readable observations once per worksheet.
+    -- The Monte Carlo job continues with the same timings across frames.
+    local function ms(values,k,fallback)
+        local d=values and bounded(values[k],1.61,3600) or nil
+        return math.floor((d or fallback)*1000+.5)
+    end
+    m.timing={judge=ms(db.learnedCD,"judge",10),strike=ms(db.learnedCD,"strike",10),
+        consecrate=ms(db.learnedCD,"consecrate",8),wrath=ms(db.learnedCD,"wrath",6),
+        command=ms(db.learnedSeal,"command",30),righteous=ms(db.learnedSeal,"righteous",30)}
     if main then main.tag="Equipped" m.gear[1]=main end
     if sheet then m.gear[#m.gear+1]=sheet end
     for _,w in ipairs(recent) do
@@ -177,7 +186,7 @@ local function run(m,p,hp,roll,sequence)
     end
     if cost[p.seal] and s.mana-cost[p.seal]>=s.floor then
         pay(p.seal)
-        s.active,expiry=p.seal,30000
+        s.active,expiry=p.seal,m.timing[p.seal]
     end
     while t<limit and focus<=m.count do
         local nextTime=min(limit,decision,swing,tick,hammer)
@@ -226,21 +235,21 @@ local function run(m,p,hp,roll,sequence)
             if cast then
                 pay(k)
                 if k==p.seal then
-                    s.active,expiry=k,t+30000
+                    s.active,expiry=k,t+m.timing[k]
                 elseif k=="judge" then
                     deal(focus,p.judge)
-                    judge=t+10000
+                    judge=t+m.timing.judge
                 elseif k=="strike" then
                     strikes=strikes+1
                     if not roll then deal(focus,p.strike*(1-m.avoid))
                     elseif roll("strike",strikes)>=m.avoid then deal(focus,p.strike) end
-                    strike=t+10000
+                    strike=t+m.timing.strike
                 elseif k=="consecrate" then
-                    tick,ticks,ground=t+1000,8,t+8000
+                    tick,ticks,ground=t+1000,8,t+m.timing.consecrate
                 elseif k=="wrath" then
                     if m.instant then deal(focus,wrath[m.ranks.wrath])
                     else hammer,hammerTarget=t+1000,focus end
-                    finish=t+6000
+                    finish=t+m.timing.wrath
                 end
                 decision=t+m.response+(k=="judge" and 0 or 1500)
                 while focus<=m.count and enemies[focus]<=0 do focus=focus+1 end
@@ -420,6 +429,9 @@ local function report(m,rotations,chat)
             end
         end
         lines[#lines+1]="Ref uses your strategy and a damage seal. Right = Righteousness, Cmd = Command."
+        local times=m.timing
+        lines[#lines+1]=fmt("Model seconds   Judge %.2f   Strike %.2f   Right %.2f   Cmd %.2f",
+            times.judge/1000,times.strike/1000,times.righteous/1000,times.command/1000)
         lines[#lines+1]="Estimated swings and learned attacks only. See /tpal workshop help."
     end
     return lines

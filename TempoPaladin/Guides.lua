@@ -2,8 +2,8 @@
 local _,ns=...
 local ui,L,get,num=ns.ui,ns.L,ns.GetPublic,ns.Number
 local button,text,toggle=ui.button,ui.text,ui.toggle
-local pages={"guides","plan","gear","bags","party"}
-local titles={guides=L.guidance,plan=L.build,gear=L.gear,bags=L.bags,party=L.party}
+local pages={"guides","plan","gear","bags","party","tuning"}
+local titles={guides=L.guidance,plan=L.build,gear=L.gear,bags=L.bags,party=L.party,tuning=L.tuningTitle,provision=L.provision}
 local builds={ret="15/5/31",shock="23/0/28",tank="0/35/16"}
 local function show(p)
     ns.RefreshPanel()
@@ -11,10 +11,10 @@ end
 function ns.GuideTitle(k) return titles[k] end
 local function header(p)
     for i,k in ipairs(pages) do
-        button(p,"open"..k,185+(i-1)*102,124,97,L[k],"panel "..k,p.page==k,nil,nil,29)
+        button(p,"open"..k,185+(i-1)*85,124,80,L[k],"panel "..k,p.page==k or k=="bags" and p.page=="provision",nil,nil,29)
     end
     if p.page=="guides" then return end
-    if p.page=="party" then return end
+    if p.page=="party" or p.page=="tuning" or p.page=="provision" then return end
     for i,k in ipairs(ns.choices.build) do
         button(p,"build"..k,185+(i-1)*172,161,161,L[k],function()
             p.stepPage,p.gearPage=nil,nil
@@ -125,7 +125,9 @@ end
 function ui.pages.bags(p)
     header(p)
     text(p,185,193,505,L.bagNote,"muted",13,25)
-    for i,row in ipairs(ns.PackingRows(ns.db.build)) do
+    local rows=ns.PackingRows(ns.db.build)
+    for i=1,math.min(8,#ns.packingList[ns.db.build=="tank" and "tank" or "ret"]) do
+        local row=rows[i]
         local y=218+(i-1)*25
         text(p,185,y,146,row.label,row.active and "green" or "white",13,23)
         local name=ns.ItemLabel(row.id)
@@ -133,9 +135,10 @@ function ui.pages.bags(p)
         b.itemID=row.id
         text(p,621,y,65,row.count and tostring(row.count) or "?",row.count==0 and "red" or "muted",14,23,"RIGHT")
     end
-    toggle(p,"reagents",185,425,245,L.reagents)
-    button(p,"symbols",445,425,119,L.symbols,"reagents")
-    button(p,"bagRefresh",574,425,116,L.recheckBags,"panel bags")
+    toggle(p,"reagents",185,425,174,L.shortReagents)
+    button(p,"symbols",368,425,91,L.symbols,"reagents")
+    button(p,"bagRefresh",467,425,91,L.recheckBags,"panel bags")
+    button(p,"provision",566,425,124,L.supplyPage,"provision")
 end
 function ui.pages.party(p)
     header(p)
@@ -150,7 +153,71 @@ function ui.pages.party(p)
     button(p,"raidtest",185,422,245,L.raidPreview,"raidtest")
     button(p,"partyBuffs",445,422,245,L.checkBuffs,"buffs")
 end
+local tabs={
+    {"twist","twisting","twistHelp","echo","nativeEcho","twistMode","echoAt","echoVisual","echoSound","echoMeter","swingTimer"},
+    {"rotation","rotation","timeHelp","ground","retShock","groundMana","tankMana","shockMana","barAddons","cockpit","keyHints"},
+    {"alerts","alerts","warningHelp","defensiveAlert","defensiveSound","defensiveAt","handsAt","aggroAlert","aggroSound","defensiveReady","survival"},
+    {"layout","txLayout","tuningHelp","swingScale","procScale","reminderScale","scale","swingTimer","procs","timers","motion"},
+    {"group","crew","crewHelp","groupCues","followPP","syncPP","raidAura","secureDispel","secureBless","rebless","furyAlert"},
+}
+function ns.TuningTab(name)
+    for _,tab in ipairs(tabs) do if tab[1]==name then return tab end end
+end
+function ui.pages.tuning(p)
+    header(p)
+    local tab=ns.TuningTab(p.section) or tabs[1]
+    for i,v in ipairs(tabs) do
+        local section=v[1]
+        button(p,"tune"..section,185+(i-1)*102,162,97,L[v[2]],function()
+            p.section=section show(p)
+        end,v==tab,nil,nil,29)
+    end
+    text(p,185,198,505,L[tab[3]],"muted",13,32)
+    for i=0,7 do
+        local k=tab[i+4]
+        local x,y=185+(i%2)*260,238+math.floor(i/2)*41
+        if ns.choices[k] then
+            button(p,k,x,y,245,L[k].."   ·   "..L[ns.db[k]],ui.cycle(k,ns.choices[k]),false,"gold",L[k.."Tip"])
+        elseif ns.ranges[k] then
+            ui.step(p,k,x,y,245,L[k],ns.ranges[k][3],k~="echoAt" and "%" or "")
+        else toggle(p,k,x,y,245,L[k]) end
+    end
+    button(p,"moveHUD",185,416,160,ns.db.unlocked and L.lock or L.unlock,ns.db.unlocked and "lock" or "unlock")
+    button(p,"provision",355,416,161,L.provision,"provision")
+    button(p,"otherSettings",526,416,164,L.options or L.tuningTitle,"options")
+end
+function ui.pages.provision(p)
+    header(p)
+    local rows=ns.PackingRows(ns.db.build)
+    local cap=math.max(1,math.ceil(#rows/6))
+    local page=math.min(cap,p.supplyPage or 1)
+    button(p,"supplyScope",185,163,245,L.supplyScope.."   ·   "..L[ns.db.supplyScope],
+        ui.cycle("supplyScope",ns.choices.supplyScope),false,"gold",L.supplyScopeTip)
+    ui.step(p,"supplyLead",445,163,245,L.supplyLead,1," min")
+    text(p,185,198,505,L.suppliesHint,"muted",13,24)
+    for i=1,6 do
+        local row=rows[(page-1)*6+i]
+        if row then
+            local y=226+(i-1)*31
+            local status=row.status
+            local level=status=="supplyOk" and "green" or status=="supplyUnknown" and "muted" or "gold"
+            local name=ns.ItemLabel(row.id)
+            local b=button(p,"supply"..i,185,y,285,name,function() ns.Say(name.."   #"..row.id) end,false,nil,row.label,27)
+            b.itemID=row.id
+            text(p,478,y,42,tostring(row.count or "?"),row.count==0 and "red" or "white",14,27,"CENTER")
+            local time=row.at and row.at>0 and row.at<math.huge and ("  "..math.ceil((row.at-GetTime())/60).."m") or ""
+            text(p,523,y,167,L[status]..time,level,14,27,"RIGHT")
+        end
+    end
+    paged(p,"supplyPage",page,cap,"item list",L.customItem,L.recheckBags,function() show(p) end)
+    text(p,185,457,505,L.supplyNote,"muted",12,22)
+end
 function ns.GuideCommand(cmd,arg)
+    if cmd=="tuning" and arg~="" and ns.TuningTab(arg) then
+        ns.OpenPanel("tuning")
+        if ns.panel and not InCombatLockdown() then ns.panel.section=arg ns.RefreshPanel() end
+        return true
+    end
     if cmd=="mode" and (arg=="auto" or arg=="ret" or arg=="tank" or arg=="shock") then
         ns.SetOption("role",arg) return true
     end

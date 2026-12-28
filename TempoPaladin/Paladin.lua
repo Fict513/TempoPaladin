@@ -142,6 +142,10 @@ function ns.RefreshBook()
         end
     end
     book.echo=get(C_SpellBook.IsSpellKnown,1310735)
+    if book.known.exorcism then
+        local spell=get(C_Spell.GetSpellInfo,book.known.exorcism)
+        if inspectable(spell) and number(spell.castTime) then book.instantExorcism=spell.castTime==0 end
+    end
     ns.WatchRange(ns.db.enabled)
 end
 
@@ -176,20 +180,64 @@ local function healthFraction(unit)
     if maximum and maximum>=current and maximum<math.huge then return current/maximum,maximum-current,maximum end
 end
 
+-- An independently readable, unscaled percentage can qualify an execute.
+-- Forever may return a secret even for an otherwise public target.
+local function targetPercent()
+    if not C_Secrets or get(C_Secrets.ShouldUnitHealthMaxBeSecret,"target")~=false then return end
+    local fraction=number(get(UnitHealthPercent,"target",false))
+    if fraction and fraction>0 and fraction<=1 then return fraction end
+end
+local function exorcismTarget()
+    if not C_Secrets or get(C_Secrets.ShouldUnitIdentityBeSecret,"target")~=false or not UnitCreatureType then return end
+    local ok,name,id=pcall(UnitCreatureType,"target")
+    if not ok or not readable(id) then return end
+    if id~=nil then return id==3 or id==6 end
+    if not readable(name) or type(name)~="string" or name=="" or not C_CreatureInfo then return end
+    for _,kind in ipairs({3,6}) do
+        local info=get(C_CreatureInfo.GetCreatureTypeInfo,kind)
+        if inspectable(info) and number(info.id)==kind and readable(info.name) and info.name==name then return true end
+    end
+end
+
+-- History is for planning only. It cannot turn an unavailable spell into
+-- a live recommendation or establish the presence of a hidden aura.
+local castAt={}
+function ns.NoteCast(key) castAt[key]=GetTime() end
+function ns.ClearCasts() castAt={} end
+local function remember(store,key,duration)
+    if type(ns.db[store])~="table" then ns.db[store]={} end
+    ns.db[store][key]=duration
+end
+local function estimatedEnd(store,key,now)
+    local duration=type(ns.db[store])=="table" and number(ns.db[store][key])
+    local at=castAt[key]
+    if at and duration and duration>1.6 and duration<=3600 and at+duration>now then return at+duration,duration end
+end
+
 -- The two flags are public. Only read optional animation times if the
 -- cooldown permission and each field are explicitly readable.
 local function ready(id,s,key)
     local cd=get(C_Spell.GetSpellCooldown,id)
     if not inspectable(cd) or not readable(cd.isActive) or not readable(cd.isEnabled) then return end
-    if s and cd.isActive==true and cd.isEnabled==true and C_Secrets and
-        (key=="judge" or key=="strike" or key=="consecrate" or key=="holyShield" or key=="stun")
-        and get(C_Secrets.ShouldSpellCooldownBeSecret,id)==false then
+    if s and cd.isActive==true and cd.isEnabled==true and C_Secrets
+        and get(C_Secrets.ShouldSpellCooldownBeSecret,id)==false and readable(cd.isOnGCD)
+        and readable(cd.modRate) and readable(cd.duration) and readable(cd.startTime) then
         local start,duration=number(cd.startTime),number(cd.duration)
         local rate=number(cd.modRate)
-        if start and duration and start>0 and duration>0 and duration<180 and (not rate or rate==1) then
-            local at=start+duration
-            if key=="stun" and at>s.now then s.stunEnd=at end
-            if at>s.now and (not s.cdEnd or at<s.cdEnd) then
+        local at
+        if (cd.modRate==nil or rate==1) and start and duration and start>0 and duration>0 and duration<=3600 then
+            at=start+duration
+            if at>s.now and start<=s.now and duration>1.6 and not cd.isOnGCD then
+                remember("learnedCD",key,duration)
+            end
+        elseif cd.duration==nil and cd.startTime==nil and not cd.isOnGCD and (not rate or rate==1) then
+            at,duration=estimatedEnd("learnedCD",key,s.now)
+        end
+        if at and at>s.now then
+            s.availableAt[key]=at
+            if cd.isOnGCD then s.gcdEnd=at end
+            if key=="stun" then s.stunEnd=at end
+            if not s.cdEnd or at<s.cdEnd then
                 s.cdEnd,s.cdSpan,s.cdKey=at,duration,key
             end
         end
@@ -225,7 +273,9 @@ local function aura(ids,unit)
                 if not inspectable(a) then return end
                 local expiry=number(a.expirationTime)
                 if not expiry or expiry<=0 or expiry==math.huge then expiry=nil end
-                return true,expiry,number(a.applications),number(a.duration)
+                local source=readable(a.sourceUnit) and type(a.sourceUnit)=="string" and a.sourceUnit or nil
+                return true,expiry,number(a.applications),number(a.duration),source,
+                    readable(a.expirationTime) and a.expirationTime==nil
             end
         end
     end
@@ -237,9 +287,9 @@ local function any(a,b,c)
     if a==false and b==false and c==false then return false end
 end
 local function stacks(id)
-    local found,_,count=aura({id})
+    local found,expiry,count=aura({id})
     if found==false then return 0 end
-    if count and count>=0 and count<=3 then return count end
+    if count and count>=0 and count<=3 then return count,expiry end
 end
 
 local function dispellable()
@@ -277,52 +327,88 @@ local function readMark(s)
         s.markLeft=mark.expires-s.now
     end
 end
-local procIDs={{20007},{17152},{20050,20052,20053,20054,20055},{20128,20131,20132,20133,20134}}
+local auraKeys={"devotion","retribution","sanctity","concentration","resistance","other"}
+local otherAuras={19876,19895,19896,19888,19897,19898}
+local function readAuras(s,b,ids)
+    local occupied={}
+    b.occupiedAuras,b.hasAura=occupied,false
+    for _,key in ipairs(auraKeys) do
+        local found,_,_,_,source=aura(ids[key] or ranks[key] or otherAuras)
+        if found==nil then b.hasAura=nil return end
+        if found then
+            occupied[key]=true
+            -- Only a confirmed aura from someone else leaves our slot free.
+            -- An absent source token is not evidence of a free slot.
+            local other=source and (source:match("^party%d+$") or source:match("^raid%d+$"))
+            if not (s.grouped and other) then
+                b.hasAura=true
+                if source=="player" then b.ownAura=key end
+            end
+        end
+    end
+    local assigned=s.ppAura or s.raidAura
+    if s.cfg.aura=="auto" and b.ownAura and assigned and assigned~="off" and not occupied[assigned] then
+        b.hasAura=false
+    end
+end
+local temporaryIDs={1022,5599,10278,1044,6940,20729}
+local otherBlessings={20911,20912,20913,20914,25899,25895,1038,19977,19978,19979,25890}
+local greaterMightIDs,greaterWisdomIDs,greaterKingsIDs={25782,25916},{25894,25918},{25898}
+local function readBlessings(s,b)
+    b.temporaryBlessing=aura(temporaryIDs)
+    -- Only recheck the long blessing families in combat if a temporary
+    -- blessing was actually seen and its absence is now readable.
+    if s.combat and (b.temporaryBlessing~=false or not ns.RestorePending()) then return end
+    local other=any(b.temporaryBlessing,aura(otherBlessings),false)
+    local ids=ns.book.auraIDs
+    local might,mEnd=aura(ids.might or ranks.might)
+    local wisdom,wEnd=aura(ids.wisdom or ranks.wisdom)
+    local kings,kEnd=aura(ids.kings or ranks.kings)
+    local greaterMight=aura(greaterMightIDs)
+    local greaterWisdom=aura(greaterWisdomIDs)
+    local greaterKings=aura(greaterKingsIDs)
+    local greater=any(greaterMight,greaterWisdom,greaterKings)
+    if s.cfg.blessing=="auto" and s.ppBlessing then
+        local assigned=s.ppBlessing
+        local normal=({might=might,wisdom=wisdom,kings=kings})[assigned]
+        greater=({might=greaterMight,wisdom=greaterWisdom,kings=greaterKings})[assigned]
+        b.blessed=any(normal,greater,b.temporaryBlessing)
+        other=b.temporaryBlessing
+    else
+        b.blessed=any(might,wisdom,any(kings,other,greater))
+    end
+    if other==false and greater==false and s.cfg.renew then
+        b.blessingEnd=({might=mEnd,wisdom=wEnd,kings=kEnd})[s.preferredBlessing]
+    end
+end
 local function readBuffs(s,now)
     -- A health or cooldown event may win the race with the expiry timer.
     if buffs and (buffs.expires and buffs.expires<=now or buffs.forbearanceEnd and buffs.forbearanceEnd<=now
         or buffs.procEnd and buffs.procEnd<=now or buffs.blessingEnd and buffs.blessingEnd<=now
-        or buffs.holyShieldEnd and buffs.holyShieldEnd<=now) then buffs=nil end
+        or buffs.holyShieldEnd and buffs.holyShieldEnd<=now or buffs.echoEnd and buffs.echoEnd<=now) then buffs=nil end
     if not buffs then
         local ids=ns.book.auraIDs
         local b={active=false}
         for _,k in ipairs(ns.seals) do
-            local found,expiry,_,duration=aura(ids[k])
+            local found,expiry,_,duration,_,missingExpiry=aura(ids[k])
             if found then
                 b.active,b.expires=k,expiry
-                if duration and duration>0 and duration<math.huge then b.span=duration end
+                if duration and duration>0 and duration<=3600 then
+                    b.span=duration
+                    remember("learnedSeal",k,duration)
+                end
+                if missingExpiry then b.estimatedSealEnd,b.span=estimatedEnd("learnedSeal",k,now) end
                 break
             end
             if found==nil then b.active=nil end
         end
+        if s.cfg.blessing~="off" and (not s.combat or s.cfg.rebless) then readBlessings(s,b) end
         if not s.combat then
-            -- Respect concentration/resistance auras, group blessings and temporary protections.
-            if s.cfg.aura~="off" then
-                b.hasAura=any(aura(ids.devotion),aura(ids.retribution),aura({19746,20218,19876,19895,19896,19888,19897,19898,19891,19899,19900}))
-            end
-            if s.cfg.blessing~="off" then
-                local other=aura({20911,20912,20913,20914,25782,25916,25894,25918,25898,25899,1022,5599,10278,1044,6940,20729})
-                local might,mEnd=aura(ids.might)
-                local wisdom,wEnd=aura(ids.wisdom)
-                local kings,kEnd=aura({20217})
-                b.blessed=any(might,wisdom,any(kings,other,false))
-                if other==false and s.cfg.renew then
-                    b.blessingEnd=({might=mEnd,wisdom=wEnd,kings=kEnd})[s.preferredBlessing]
-                end
-            end
+            if s.cfg.aura~="off" then readAuras(s,b,ids) end
             if ids.rf and s.cfg.furyAlert then b.rfUp=aura(ids.rf) end
         end
-        if s.combat and s.cfg.procs then
-            for _,list in ipairs(procIDs) do
-                local on,at,count=aura(list)
-                if on and at and at>now then
-                    local tex=number(get(C_Spell.GetSpellTexture,list[1]))
-                    if tex and tex>0 then
-                        b.procIcon,b.procEnd,b.procCount=tex,at,count
-                        break
-                    end
-                end
-            end
+        if s.combat and s.cfg.procs and s.cfg.cockpit~="minimal" and not ns.nativeProcsOn then
+            ns.ReadProcHUD(b,now,aura)
         end
         b.bubble=any(aura(ids.shield),aura(ids.protection),false)
         if ids.shield or ids.protection or ids.bulwark then
@@ -331,8 +417,18 @@ local function readBuffs(s,now)
         end
         if ids.holyShield then b.holyShieldUp,b.holyShieldEnd=aura(ids.holyShield) end
         if s.cfg.dispel and (ids.purify or ids.cleanse) then b.dispel=dispellable() end
-        if s.echoKnown and (s.cfg.echo or s.cfg.echoMeter) and ids.command and ids.righteous then
-            b.commandStacks,b.righteousStacks=stacks(1311703),stacks(1311704)
+        if s.echoKnown and (s.cfg.echo or s.cfg.echoMeter) then
+            b.echoStacks,b.echoExpires={},{}
+            for key,id in pairs(ns.echoIDs) do
+                if ids[key] then
+                    local n,at=stacks(id)
+                    if not at or at>now then
+                        b.echoStacks[key],b.echoExpires[key]=n,at
+                        if at and (not b.echoEnd or at<b.echoEnd) then b.echoEnd=at end
+                    end
+                end
+            end
+            b.commandStacks,b.righteousStacks=b.echoStacks.command,b.echoStacks.righteous
         end
         buffs=b
     end
@@ -379,14 +475,18 @@ local function check(s,key)
     if key=="stun" then s.stunRange=range end
     if key=="strike" and s.melee==nil then s.melee=range end
     s.cool[key]=ready(id,s,key)
-    if range~=true or s.cool[key]~=true or not C_Spell.IsSpellUsable then return end
+    local future=s.cfg.cockpit=="advanced" and s.availableAt[key]
+    if range~=true or (s.cool[key]~=true and not future) or not C_Spell.IsSpellUsable then return end
     local ok,usable,low=pcall(C_Spell.IsSpellUsable,id)
     if not ok or not readable(usable) or not readable(low) then return end
     if low then s.low=true return end
     if usable~=true then return end
     local amount=s.cost[key] or cost(id)
     s.cost[key]=amount
-    if not amount or not s.mana or amount<=s.mana then s.ready[key]=true end
+    if not amount or not s.mana or amount<=s.mana then
+        if s.cool[key] then s.ready[key]=true
+        elseif future then s.future[key]=future end
+    end
 end
 
 local function enemyCast(s,now)
@@ -469,7 +569,9 @@ function ns.Snapshot(judged,hold,buffer)
     local now=GetTime()
     local s=buffer or {}
     local readySet,cool,costs=empty(s.ready),empty(s.cool),empty(s.cost)
+    local availableAt,future=empty(s.availableAt),empty(s.future)
     empty(s)
+    s.availableAt,s.future=availableAt,future
     s.ready,s.cool,s.cost=readySet,cool,costs
     s.cfg,s.known,s.judged,s.hold=ns.db,ns.book.known,judged,hold
     s.echoKnown=ns.book.echo==true
@@ -481,9 +583,10 @@ function ns.Snapshot(judged,hold,buffer)
         and get(UnitIsDeadOrGhost,"target")==false and get(UnitIsPlayer,"target")==false
     checkMana(s)
     s.role=ns.CombatRole(s.known,ns.loadout and ns.loadout.shield)
+    ns.PartySnapshot(s)
     s.preferredBlessing=s.cfg.blessing
     if s.preferredBlessing=="auto" then
-        s.preferredBlessing=s.role=="tank" and s.known.kings and "kings" or s.role=="shock" and s.known.wisdom and "wisdom" or "might"
+        s.preferredBlessing=s.ppBlessing or (s.role=="tank" and s.known.kings and "kings" or s.role=="shock" and s.known.wisdom and "wisdom" or "might")
     end
     readBuffs(s,now)
     s.health,s.missing=healthFraction("player")
@@ -491,6 +594,7 @@ function ns.Snapshot(judged,hold,buffer)
     if speed then s.moving=speed>0 end
     if s.valid then
         s.targetHP,s.targetMissing,s.enemyMax=healthFraction("target")
+        if not s.targetHP and s.known.wrath then s.targetHP=targetPercent() end
         local class=get(UnitClassification,"target")
         s.worldBoss=class=="worldboss"
         s.elite=class=="elite" or class=="rareelite" or s.worldBoss
@@ -502,10 +606,11 @@ function ns.Snapshot(judged,hold,buffer)
         readMark(s)
     end
     ns.Track(s,now)
+    s.instantExorcism=ns.book.instantExorcism
     ns.EchoSnapshot(s)
-    ns.PartySnapshot(s)
     if not idle(UnitCastingInfo) or not idle(UnitChannelInfo) then s.pause="BUSY" return s end
     survival(s)
+    if ns.ReadDefensiveHUD then ns.ReadDefensiveHUD(s,check) end
     s.floor=ns.Reserve(s)
     if not s.valid then return s end
     if s.combat and (s.cfg.stun~="off" and s.known.stun or s.cfg.warnings or s.encounter or s.pull) then
@@ -519,9 +624,11 @@ function ns.Snapshot(judged,hold,buffer)
         if s.blessed==false then check(s,s.preferredBlessing) end
     end
     check(s,"judge") check(s,"strike")
-    if s.cfg.offtank and s.grouped and s.heldByPlayer~=true then s.ready.judge=nil s.cool.judge=false end
+    if s.twistGuard or s.cfg.offtank and s.grouped and s.heldByPlayer~=true then
+        s.ready.judge,s.cool.judge,s.future.judge=nil,false,nil
+    end
     if not s.known.strike then check(s,"crusaderStrike") end
-    if s.role~="tank" then check(s,"holyShock") end
+    if s.role=="shock" or s.role=="ret" and s.cfg.retShock~=false then check(s,"holyShock") end
     if s.lostAggro and s.cfg.taunt and s.cfg.role=="tank" then check(s,"swift") end
     ns.CheckSeals(s,check)
     if s.targetHP and s.targetHP<=.20 then check(s,"wrath") end
@@ -532,13 +639,10 @@ function ns.Snapshot(judged,hold,buffer)
         if s.twoHand~=true then check(s,"cleave") end
         if s.shieldEquipped and s.holyShieldUp==false then check(s,"holyShield") end
     end
-    if (s.cfg.exorcism and s.known.exorcism or s.pack and s.known.holyWrath) and C_Secrets and get(C_Secrets.ShouldUnitIdentityBeSecret,"target")==false and UnitCreatureType then
-        local ok,_,kind=pcall(UnitCreatureType,"target")
-        if ok and number(kind) and (kind==3 or kind==6) then
-            s.undeadOrDemon=true
-            if s.cfg.exorcism then check(s,"exorcism") end
-            if s.pack and s.melee then check(s,"holyWrath") end
-        end
+    if (s.cfg.exorcism and s.known.exorcism or s.pack and s.known.holyWrath) and exorcismTarget() then
+        s.undeadOrDemon=true
+        if s.cfg.exorcism then check(s,"exorcism") end
+        if s.pack and s.melee then check(s,"holyWrath") end
     end
     return s
 end

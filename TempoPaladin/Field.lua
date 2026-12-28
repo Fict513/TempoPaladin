@@ -47,13 +47,51 @@ function ns.MarkBars(report)
     dirty,notify=true,report or notify
     ns.keyByID=nil
 end
+-- Out of combat, associate only a readable action ID with the button's
+-- binding. Never infer a spell by icon or by its localized display name.
+local function shortKey(key)
+    return (key:gsub("SHIFT%-","S-"):gsub("CTRL%-","C-"):gsub("ALT%-","A-")
+        :gsub("NUMPAD","N"):gsub("BUTTON","M"):gsub("MOUSEWHEELUP","WU"):gsub("MOUSEWHEELDOWN","WD"))
+end
+local suffixes={":LeftButton",":Keybind",":HOTKEY"}
+local function externalBars(slots,keys)
+    local function inspect(name)
+        local b=_G[name]
+        if not ns.Readable(b) or type(b)~="table" or not canaccesstable or not canaccesstable(b)
+            or get(b.IsForbidden,b) then return end
+        local slot=num(get(b.GetAttribute,b,"action")) or num(b._state_action) or num(b.action)
+        local id=slot and slots[slot]
+        if not id or keys[id] then return end
+        for _,suffix in ipairs(suffixes) do
+            local key=str(get(GetBindingKey,"CLICK "..name..suffix))
+            if key then keys[id]=shortKey(key) return end
+        end
+        local label=b.HotKey
+        if not ns.Readable(label) then return end
+        label=label or _G[name.."HotKey"]
+        if ns.Readable(label) and type(label)=="table" and canaccesstable(label) then
+            local shown=str(get(label.GetText,label))
+            if shown and #shown<=12 and not shown:find("|",1,true) and shown~=RANGE_INDICATOR
+                and shown~="●" and shown:find("%S") then keys[id]=shown end
+        end
+    end
+    for _,stem in ipairs({"BT4Button","DominosActionButton","ElvUI_Bar"}) do
+        if _G[stem=="ElvUI_Bar" and stem.."1Button1" or stem.."1"] or
+            get(C_AddOns and C_AddOns.IsAddOnLoaded,({BT4Button="Bartender4",DominosActionButton="Dominos",ElvUI_Bar="ElvUI"})[stem]) then
+            for i=1,180 do
+                local name=stem=="ElvUI_Bar" and stem..(math.floor((i-1)/12)+1).."Button"..((i-1)%12+1) or stem..i
+                pcall(inspect,name)
+            end
+        end
+    end
+end
 local previous
 function ns.ScanBars(force)
     if InCombatLockdown() or not ns.book or not (force or dirty) then return end
     dirty=false
     ns.outdated,ns.keyByID=nil,nil
     if not GetActionInfo or not (force or ns.db.keyHints or ns.db.rankAlerts) then return end
-    local upgrades,old,keys={},{},{}
+    local upgrades,old,keys,slots={},{},{},{}
     for k,ids in pairs(ns.ranks) do
         local highest=ns.book.order[k]
         if highest then
@@ -74,11 +112,12 @@ function ns.ScanBars(force)
             if kind=="macro" and num(id) then id=get(GetMacroSpell,id)
             elseif kind~="spell" then id=nil end
             if num(id) then
+                slots[slot]=id
                 local bind=prefix(slot,page)
                 local key=bind and str(get(GetBindingKey,bind))
                 if key and not keys[id] then
-                    keys[id]=key:gsub("SHIFT%-","S-"):gsub("CTRL%-","C-"):gsub("ALT%-","A-")
-                        :gsub("NUMPAD","N"):gsub("BUTTON","M"):gsub("MOUSEWHEELUP","WU"):gsub("MOUSEWHEELDOWN","WD")
+                    keys[id]=shortKey(key)
+
                 end
                 local k=kind=="spell" and upgrades[id]
                 if k and learned(id)==true then
@@ -87,6 +126,7 @@ function ns.ScanBars(force)
             end
         end
     end
+    if readable and ns.db.barAddons and ns.db.keyHints then externalBars(slots,keys) end
     if readable then ns.outdated,ns.keyByID=old,keys end
     local notice=old[1] and L.rankWarning:format(#old,old[1].slot,old[1].name)
     if notify and ns.db.rankAlerts and ns.db.enabled and notice and notice~=previous then ns.Say(notice) end
@@ -194,31 +234,4 @@ function ns.ReagentCheck(event)
             end
         end
     end
-end
-local function confirmedBuff(id)
-    if not id or not C_Secrets or not C_UnitAuras or get(C_Secrets.ShouldSpellAuraBeSecret,id)~=false then return end
-    local data=get(C_UnitAuras.GetPlayerAuraBySpellID,id)
-    return type(data)=="table" and canaccesstable and canaccesstable(data)
-end
-local function activeItem(row)
-    if row.key=="weapon" then return get(GetWeaponEnchantInfo)==true end
-    if row.key=="food" then return confirmedBuff(19705) end
-    if not C_Item or not C_Item.GetItemSpell then return end
-    for _,item in ipairs(row.items) do
-        local ok,_,id=pcall(C_Item.GetItemSpell,item)
-        if ok and num(id) and confirmedBuff(id) then return true end
-    end
-end
-function ns.PackingRows(role)
-    local rows={}
-    for _,row in ipairs(ns.packingList[role=="tank" and "tank" or "ret"]) do
-        local selected,count,allRead=nil,nil,true
-        for _,id in ipairs(row.items) do
-            local n=ns.BagCount(id)
-            if n and n>0 then selected,count=id,n break end
-            if not n then allRead=false end
-        end
-        rows[#rows+1]={label=row.name,id=selected or row.items[1],count=count or (allRead and 0 or nil),active=activeItem(row)}
-    end
-    return rows
 end

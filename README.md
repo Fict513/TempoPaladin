@@ -2,23 +2,36 @@
 
 <img src="pictures/icon.png" alt="TempoPaladin gold hammer" width="82">
 
-# TempoPaladin 16.1.0 · Revision 2
+# TempoPaladin 16.2.0-rc.1
 
-**A leveling guide for Paladins in WoW Forever**
+**Combat and leveling guidance for Paladins in WoW Forever · Prerelease**
 
-[**⬇ Download the addon ZIP**](https://github.com/Fict513/TempoPaladin/releases/download/v16.1.0-r2/TempoPaladin-16.1.0-r2-WoW-Forever.zip)  ·  [Release notes](https://github.com/Fict513/TempoPaladin/releases/tag/v16.1.0-r2)  ·  [Full guide and commands](GUIDE.md)
+[**⬇ Download 16.2.0-rc.1**](https://github.com/Fict513/TempoPaladin/releases/download/v16.2.0-rc.1/TempoPaladin-16.2.0-rc.1-WoW-Forever.zip)  ·  [Latest stable release](https://github.com/Fict513/TempoPaladin/releases/latest)  ·  [Illustrated guide](GUIDE.md)  ·  [Release notes](https://github.com/Fict513/TempoPaladin/releases/tag/v16.2.0-rc.1)
 
 </div>
 
 TempoPaladin shows one main spell icon to help you decide **what to press next**. Auto leveling adjusts the advice as enemies join a fight, your mana drops or your gear changes. You choose your target, move and cast every spell yourself.
 
-**New in Revision 2** · Open `/tpal guides` for [talent plans, gear, and group tools](#leveling-guides). The original 16.1.0 release stays available for rollback.
+**Testing this release?** The Echo swap now holds Judgement until release or timeout. The Advanced cockpit can forecast up to four follow-ups. Live testing is still needed, especially for native aura displays, group assignments and secure clicks. Back up the addon and saved variables before trying it.
+
+## New in 16.2
+
+Open **`/tpal tuning`** between pulls. Choose **Echo & seals** for Fast or Mana saving twists, **Rotation** for separate role thresholds, or **HUD layout** to move and scale the swing, proc and reminder displays.
+
+<img src="pictures/twist.png" alt="Echo settings with twist mode, threshold, phase cues and sound" width="720">
+
+- [Seal twisting](GUIDE.md#seal-twisting) explains UNLEASH, HIT and RETURN.
+- [Rotation and forecasts](GUIDE.md#rotation-and-forecasts) explains when an expected next spell changes.
+- [Group tools](GUIDE.md#group-tools) covers optional PallyPower requests, ForeverPower assignments and manual blessing and dispel buttons. Sync and secure buttons start off.
+- [Supply check](GUIDE.md#supply-check) covers missing and expiring effects and custom items.
+
+[Changelog](docs/CHANGELOG.md) · [Installation and rollback](docs/INSTALL.md) · [Test results](docs/VALIDATION.md) · [Feature comparison](docs/COMPARISON.md)
 
 ## 📦 Install in three steps
 
-1. **Close WoW** and [download TempoPaladin-16.1.0-r2-WoW-Forever.zip](https://github.com/Fict513/TempoPaladin/releases/download/v16.1.0-r2/TempoPaladin-16.1.0-r2-WoW-Forever.zip). Skip GitHub’s two **Source code** archives.
+1. **Close WoW** and [back up your existing addon and character saves](docs/INSTALL.md). Download [the installable RC1 ZIP](https://github.com/Fict513/TempoPaladin/releases/download/v16.2.0-rc.1/TempoPaladin-16.2.0-rc.1-WoW-Forever.zip). The source archives are for development.
 2. **Extract the ZIP** and copy the **TempoPaladin** folder into `World of Warcraft\_forever_\Interface\AddOns\`. If updating, move your previous TempoPaladin folder outside AddOns first. Keep your **WTF** folder for your settings.
-3. **Start WoW Forever.** At character selection, click **AddOns**, enable **TempoPaladin** and log in on your Paladin. Type `/tpal check` in chat. Look for **TempoPaladin 16.1.0 loaded · r2**.
+3. **Start WoW Forever.** At character selection, click **AddOns**, enable **TempoPaladin** and log in on your Paladin. Type `/tpal check` in chat. Look for **TempoPaladin 16.2.0-rc.1 loaded**.
 
 > **Already using 16.1.0?** Your Auto setting carries over. New characters start with Auto enabled. When upgrading from an older version or loading a profile saved before 16.1, use `/tpal auto on` to enable it for that Paladin.
 
@@ -80,7 +93,7 @@ Open **Bags** with `/tpal raidcheck` for consumables. Type `/tpal reagents` to c
 <details>
 <summary>🛡️ Set up group dispels and threat</summary>
 
-Open **Group** with `/tpal party`. Choose **Preview dispels** to see example slots. Use `/tpal raidtest` to close the preview. Enable **Group dispels** for live cues. **P** means poison, **D** means disease and **M** means magic. You select the player and cast.
+Open **Group** with `/tpal party`. Choose **Preview dispels** to see example slots. Use `/tpal raidtest` to close the preview. Enable **Group dispels** for live cues. **P** means poison, **D** means disease and **M** means magic. Use your regular spell keys or enable the optional click buttons outside combat. Each spell requires your input.
 
 <img src="pictures/party.png" alt="Group controls with dispel preview, threat settings, off-tank mode and blessing check" width="720">
 
@@ -150,11 +163,11 @@ Open **Cockpit** for the layout and warning switches. In **Advanced**, smaller i
 
 ## 🔧 Help and compatibility
 
-**WoW Forever · Interface 16001**. The installable ZIP passed static checks and 20 offline Lua test suites, including 2,880 Auto leveling decisions across levels 1–60. Live gameplay and leveling speed remain unverified. A missing or restricted reading can leave the icon blank.
+**WoW Forever · Interface 16001**. The installable ZIP passed static checks and 29 offline Lua test suites, including 2,880 Auto leveling decisions across levels 1–60. Live gameplay and leveling speed remain unverified. A missing or restricted reading can leave the icon blank.
 
-[Full guide and commands](GUIDE.md) · [Report a problem](https://github.com/Fict513/TempoPaladin/issues/new) · [Original 16.1.0](https://github.com/Fict513/TempoPaladin/releases/tag/v16.1.0)
+[Full guide and commands](GUIDE.md) · [Report a problem](https://github.com/Fict513/TempoPaladin/issues/new) · [Revision 2](https://github.com/Fict513/TempoPaladin/releases/tag/v16.1.0-r2) · [Offline handbook](https://github.com/Fict513/TempoPaladin/releases/download/v16.2.0-rc.1/TempoPaladin-16.2.0-rc.1-Guide.html) · [Source and tests](https://github.com/Fict513/TempoPaladin/releases/download/v16.2.0-rc.1/TempoPaladin-16.2.0-rc.1-Source.zip)
 
 When reporting a problem, include the version shown by `/tpal check`, what happened and any Lua error. Remove character and account details first.
 
 
-Talent, gear and consumable data adapted from **ForeverRet 1.2.0** by Sebastian. [MIT license](TempoPaladin/ForeverRet-LICENSE.txt).
+Includes data and behavior adapted from **ForeverRet 1.2.0** by Sebastian. [MIT license](TempoPaladin/ForeverRet-LICENSE.txt).

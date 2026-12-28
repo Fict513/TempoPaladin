@@ -91,6 +91,7 @@ update=function()
         else pending[k]=nil end
     end
     s.retryMark=judged and now>=judged+8
+    ns.SupplySnapshot(s,consider)
     ns.AssessCast(s)
     local key,reason=ns.Choose(s)
     key,reason=ns.LevelingChoice(s,key,reason)
@@ -106,9 +107,9 @@ update=function()
     consider(s.sealCheck)
     consider(s.packCheckAt)
     consider(s.threatEnd)
-    consider(s.blessingRefresh)
+    consider(s.blessingRefresh) consider(s.restoreUntil)
     consider(s.procEnd)
-    consider(s.echoReturnEnd)
+    consider(s.echoReturnEnd) consider(s.echoEnd) consider(s.estimatedSealEnd)
     consider(s.responseAt) consider(s.quiet) consider(s.recheck)
     consider(s.personalEnd)
     consider(s.markEnd) consider(s.forbearanceEnd) consider(s.holyShieldEnd)
@@ -123,9 +124,12 @@ end
 
 function ns.SettingsChanged()
     if not started then return end
-    ns.ResetAutomatic()
+    ns.ResetAutomatic("settings")
     ns.replayStep,ns.replayFight=nil,nil
     ns.BreakPulls()
+    if ns.GroupChanged then ns.GroupChanged() end
+    ns.SupplyDirty()
+    if not InCombatLockdown() then ns.MarkBars() end
     ns.EndTarget()
     hide()
     ns.InvalidateBuffs()
@@ -150,6 +154,7 @@ local function start()
     ns.CreateDisplay()
     ns.InitMinimap()
     started=true
+    if ns.GroupStart then ns.GroupStart(queue) end
     for event in pairs(bookEvents) do events:RegisterEvent(event) end
     for _,e in ipairs(common) do events:RegisterEvent(e) end
     for _,e in ipairs(player) do events:RegisterUnitEvent(e,"player") end
@@ -171,12 +176,18 @@ events:SetScript("OnEvent",function(self,event,unit,second,third)
             if paladin==false then self:UnregisterEvent("ADDON_LOADED") return end
             if paladin then ns.InitSettings() end
             if IsLoggedIn() then start() else self:RegisterEvent("PLAYER_LOGIN") end
+        elseif started and (unit=="Bartender4" or unit=="Dominos" or unit=="ElvUI") then
+            ns.MarkBars()
+            queue()
         elseif started and (unit=="Blizzard_Settings_Shared" or unit=="Blizzard_Settings") then
             ns.RegisterOptions()
         end
         return
     end
     if event=="PLAYER_LOGIN" then self:UnregisterEvent(event) return start() end
+    if event=="BAG_UPDATE_DELAYED" or event=="PLAYER_ENTERING_WORLD" or event=="GROUP_ROSTER_UPDATE"
+        or event=="PLAYER_REGEN_ENABLED" or event=="PLAYER_EQUIPMENT_CHANGED" or event=="ADDON_RESTRICTION_STATE_CHANGED"
+        or event=="UNIT_AURA" and ns.Readable(unit) and unit=="player" then ns.SupplyDirty() end
     if event=="GROUP_ROSTER_UPDATE" then ns.PartyReset() ns.InvalidateBuffs() end
     if event=="TRAINER_SHOW" or event=="TRAINER_UPDATE" then return ns.ScanTrainer() end
     if event=="MERCHANT_SHOW" then return ns.ReagentCheck(event) end
@@ -195,7 +206,8 @@ events:SetScript("OnEvent",function(self,event,unit,second,third)
         if event=="PLAYER_XP_UPDATE" then return end
     end
     if event=="BAG_UPDATE_DELAYED" then
-        if not InCombatLockdown() and ns.panel and ns.panel.page=="bags" and ns.panel:IsShown() then ns.RefreshPanel() end
+        if not InCombatLockdown() and ns.panel and (ns.panel.page=="bags" or ns.panel.page=="provision") and ns.panel:IsShown() then ns.RefreshPanel() end
+        if ns.db.enabled and ns.db.supplyScope~="off" and not InCombatLockdown() then queue() end
         return ns.CheckSupplies()
     end
     if event=="PLAYER_TARGET_CHANGED" then ns.PullTargetChanged() end
@@ -205,14 +217,16 @@ events:SetScript("OnEvent",function(self,event,unit,second,third)
         or event=="GROUP_ROSTER_UPDATE" then ns.BreakPulls() end
     if bookEvents[event] and event~="PLAYER_ENTERING_WORLD" then ns.ResetTrials() end
     if event=="ITEM_DATA_LOAD_RESULT" then
-        if not ns.Number(unit) or not ns.CompanionItemPending(unit) or InCombatLockdown() then return end
+        if not ns.Number(unit) or InCombatLockdown() then return end
+        if ns.db.supplyScope~="off" and ns.db.enabled then ns.SupplyDirty() queue() end
+        if not ns.CompanionItemPending(unit) then return end
         refresh=true
     elseif event=="PLAYER_SWING" then
         if not ns.db.enabled then return end
         ns.TrackSwing(unit,second)
     elseif event=="NAME_PLATE_UNIT_ADDED" or event=="NAME_PLATE_UNIT_REMOVED" then
         if not ns.Plate(event,unit) or not (ns.db.automatic or ns.db.autoPack or ns.db.strategy=="aoe" or
-            ns.db.mode=="pack" or ns.db.targets>1) then return end
+            ns.db.mode=="pack" or ns.db.targets>1 or ns.db.ground) then return end
     elseif event=="UNIT_THREAT_SITUATION_UPDATE" or event=="UNIT_THREAT_LIST_UPDATE" then
         if not InCombatLockdown() or not ns.Readable(unit) or type(unit)~="string" then return end
         if unit~="player" and unit~="target" and not ns.TracksPlate(unit) and
@@ -271,9 +285,11 @@ events:SetScript("OnEvent",function(self,event,unit,second,third)
         if not InCombatLockdown() then ns.InitMinimap() ns.RefreshControls() end
     elseif event=="UNIT_AURA" then
         if not ns.Readable(unit) then return end
+        if unit=="player" and not InCombatLockdown() and ns.panel and ns.panel:IsShown()
+            and (ns.panel.page=="bags" or ns.panel.page=="provision") then ns.RefreshPanel() end
         local group=ns.GroupDirty(unit)
         if unit=="player" or unit=="target" then ns.InvalidateBuffs(unit)
-        elseif not group and (not ns.last or not (ns.last.pack or ns.last.areaBlocked) or not ns.TracksPlate(unit)) then return end
+        elseif not group and (not ns.last or not (ns.last.pack or ns.last.areaBlocked or ns.db.ground) or not ns.TracksPlate(unit)) then return end
     elseif event=="SPELL_DATA_LOAD_RESULT" then
         if not ns.SpellLoaded(unit,second) then return end
         refresh=true

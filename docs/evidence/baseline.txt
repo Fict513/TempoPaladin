@@ -1,0 +1,52 @@
+ret levels 20 51 equal? True
+prot levels 21 51 equal? True
+ret end 19 51 equal? True
+shock end 21 51 equal? True
+tank end 19 51 equal? True
+Gear dictionary 48 48 True
+ret gear 16 equal? True True
+prot gear 17 equal? True True
+shock gear 16 equal? True True
+ret supply 8 29 equal? True
+tank supply 6 16 equal? True
+unique bag IDs 33
+OBS	on	true	righteous	command	true	0.5	3	strike	judge
+OBS	on	true	righteous	command	true	1.7	3	strike	judge
+OBS	off	true	righteous	command	true	0.5	3	judge	judge
+OBS	off	true	righteous	command	true	1.7	3	judge	judge
+OBS	on	true	righteous	command	false	0.5	3	strike	strike
+OBS	on	true	righteous	command	false	1.7	3	strike	strike
+OBS	off	true	righteous	command	false	0.5	3	strike	strike
+OBS	off	true	righteous	command	false	1.7	3	strike	strike
+OBS	on	true	command	righteous	true	0.5	3	strike	judge
+OBS	on	true	command	righteous	true	1.7	3	strike	judge
+OBS	off	true	command	righteous	true	0.5	3	judge	judge
+OBS	off	true	command	righteous	true	1.7	3	judge	judge
+OBS	on	true	command	righteous	false	0.5	3	strike	strike
+OBS	on	true	command	righteous	false	1.7	3	strike	strike
+OBS	off	true	command	righteous	false	0.5	3	strike	strike
+OBS	off	true	command	righteous	false	1.7	3	strike	strike
+OBS	on	false	righteous	command	true	0.5	3	strike	judge
+OBS	on	false	righteous	command	true	1.7	3	strike	judge
+OBS	off	false	righteous	command	true	0.5	3	judge	judge
+OBS	off	false	righteous	command	true	1.7	3	judge	judge
+OBS	on	false	righteous	command	false	0.5	3	strike	strike
+OBS	on	false	righteous	command	false	1.7	3	strike	strike
+OBS	off	false	righteous	command	false	0.5	3	strike	strike
+OBS	off	false	righteous	command	false	1.7	3	strike	strike
+OBS	on	false	command	righteous	true	0.5	3	strike	judge
+OBS	on	false	command	righteous	true	1.7	3	strike	judge
+OBS	off	false	command	righteous	true	0.5	3	judge	judge
+OBS	off	false	command	righteous	true	1.7	3	judge	judge
+OBS	on	false	command	righteous	false	0.5	3	strike	strike
+OBS	on	false	command	righteous	false	1.7	3	strike	strike
+OBS	off	false	command	righteous	false	0.5	3	strike	strike
+OBS	off	false	command	righteous	false	1.7	3	strike	strike
+Passed with 16 simulated characters
+
+Checks 32 differences 8 Passed with 16 simulated characters
+CD	1	FR	strike	judge	Tempo	strike	nil	slots	4	101
+
+CD	0	FR	judge	strike	Tempo	judge	strike	slots	4	nil
+
+Passed with 2 simulated characters

@@ -81,6 +81,16 @@ local function firstSample(s)
     local trial=table.concat({family,level,playerLevel,s.cfg.seal,s.cfg.targets},":")
     if s.cfg.automatic then trial=trial..":auto" end
     if s.role and s.role~="ret" then trial=trial..":"..s.role end
+    -- Branch only for changed tactics. Ordinary Revision 2 pulls keep
+    -- their original keys, including their saved Cadence evidence.
+    local cfg=s.cfg
+    if cfg.role~="auto" then trial=trial..":explicit" end
+    if cfg.echo and s.echoKnown then trial=trial..":"..cfg.twistMode..cfg.echoAt end
+    if cfg.ground then
+        local threshold=s.role=="tank" and cfg.tankMana or s.role=="shock" and cfg.shockMana or cfg.groundMana
+        trial=trial..":ground"..threshold
+    end
+    if s.role=="ret" and s.known.holyShock and not cfg.retShock then trial=trial..":noShock" end
     return guid,trial..":"..s.cfg.strategy,trial,family,level,playerLevel
 end
 

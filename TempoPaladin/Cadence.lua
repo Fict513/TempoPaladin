@@ -23,7 +23,7 @@ local function add(row)
     group[#group+1]=row
 end
 local function restore(t,now)
-    if type(t)~="table" or type(t.context)~="string" or #t.context>200
+    if type(t)~="table" or type(t.context)~="string" or #t.context>256
         or not t.context:match("^%d+:[%w%.:]+$") or not valid(t.at,1,now)
         or (t.actual~="judge" and t.actual~="strike") or not valid(t.seconds,1,90)
         or not valid(t.loss,0,100) or (t.gap~=nil and not valid(t.gap,0,30))
@@ -93,7 +93,7 @@ local function comparison(k,m)
 end
 local function eligible(r,s,key,reason)
     if not r or r.closed or not r.hp or not r.health or r.kill or r.unsafe or s.now-r.start>5
-        or key~="judge" or reason~="JUDGE" or s.cfg.seal=="manual" or s.hold or not s.melee
+        or s.twistGuard or s.echoBuild or key~="judge" or reason~="JUDGE" or s.cfg.seal=="manual" or s.hold or not s.melee
         or s.danger or s.cast or s.elite or s.pack or s.recheck or not s.projected or s.projected<=.40
         or not s.targetHP or s.targetHP<=.55 or s.ttk and s.ttk<4 or not s.enemyMax
         or not valid(s.speed,.1,20) or not s.left or s.left<4 or not s.known[s.active]

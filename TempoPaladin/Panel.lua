@@ -254,7 +254,7 @@ local function create()
     local p=ui.window("TempoPaladinPanel",720,500)
     p.tabs={}
     p.version=C_AddOns and C_AddOns.GetAddOnMetadata and C_AddOns.GetAddOnMetadata("TempoPaladin","Version")
-    if p.version then p.version=p.version.." r2" end
+
     local art=p:CreateTexture(nil,"BACKGROUND")
     art:SetAllPoints(p)
     if art:SetTexture("Interface\\AddOns\\TempoPaladin\\Media\\PanelGilded.tga")==false then

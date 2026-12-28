@@ -2,6 +2,12 @@ local addonName,ns=...
 local L=ns.L
 -- These keys receive defaults when loaded from older profiles.
 local additions={
+    twistMode="fast",retShock=true,tankMana=20,shockMana=20,
+    nativeEcho=true,echoVisual=true,echoSound=false,aggroSound=false,defensiveSound=false,
+    defensiveAlert=true,aggroAlert=true,defensiveReady=true,defensiveAt=35,handsAt=15,
+    swingScale=100,reminderScale=100,procScale=100,swingX=0,swingY=0,reminderX=0,reminderY=0,procX=0,procY=0,
+    syncPP=false,secureDispel=false,secureBless=false,rebless=true,raidAura=true,
+    supplyScope="off",supplyLead=5,barAddons=true,
     role="auto",build="ret",keyHints=true,rankAlerts=true,levelTips=true,reagents=true,
     groupCues=false,threat="auto",offtank=false,taunt=false,ground=false,groundMana=70,
     echoAt=3,procs=true,furyAlert=true,followPP=true,renew=true,
@@ -21,15 +27,22 @@ local defaults={
 }
 for key,value in pairs(additions) do defaults[key]=value end
 local choices={
+    twistMode={"fast","mana"},supplyScope={"off","raid","group","always"},
     role={"auto","ret","shock","tank"},build={"ret","shock","tank"},threat={"auto","on","off"},
     strategy={"balanced","speed","sustain","aoe"},
     cockpit={"classic","minimal","advanced"},goal={"adaptive","velocity","assassin","survivor"},
-    mode={"level","pack","boss"},seal={"auto","righteous","command","manual","lightSeal","wisdomSeal","furySeal"},
+    mode={"level","pack","boss"},seal={"auto","righteous","command","manual","lightSeal","wisdomSeal","furySeal","justiceSeal"},
     aura={"auto","devotion","retribution","sanctity","concentration","resistance","off"},blessing={"might","wisdom","kings","auto","off"},
     stun={"off","heals","smart","all"},style={"ornate","clean","high"},
 }
 ns.ranges={groundMana={20,100,5},echoAt={1,3,1},response={100,1000,50},targets={0,10,1},reserve={0,60,1},healAt={20,75,1},refresh={0,6,1},x={-8192,8192,1},y={-8192,8192,1},
     opacity={30,100,1},idleopacity={30,100,1},scale={75,150,1},size={32,100,1}}
+for _,key in ipairs({"swing","proc","reminder"}) do
+    ns.ranges[key.."Scale"]={75,150,5}
+    ns.ranges[key.."X"],ns.ranges[key.."Y"]=ns.ranges.x,ns.ranges.y
+end
+ns.ranges.tankMana,ns.ranges.shockMana={0,100,5},{0,100,5}
+ns.ranges.defensiveAt,ns.ranges.handsAt,ns.ranges.supplyLead={10,90,5},{5,50,5},{0,30,1}
 ns.defaults,ns.choices=defaults,choices
 local sections={
     {"rotation","enabled","automatic","strategy","mode","targets","autoPack","seal","aura","blessing","opener","refresh","reserve","adaptiveMana","economy","rest","echo","exorcism","swings","levelMomentum"},
@@ -37,6 +50,9 @@ local sections={
     {"appearance","style","size","scale","resources","timers","swingTimer","reserveMarker","echoMeter","nextAction","momentumHUD","cooldowns","motion","contrast","highlights","opacity","idleopacity","unlocked"},
     {"insights","summary","coach","supplies","goal","cockpit","warnings","response"},
     {"guides","role","build","levelTips","keyHints","rankAlerts","reagents","renew","furyAlert","procs","echoAt","ground","groundMana","groupCues","threat","taunt","offtank","followPP"},
+    {"twisting","twistMode","nativeEcho","echoVisual","echoSound","retShock","tankMana","shockMana","barAddons"},
+    {"alerts","aggroAlert","aggroSound","defensiveAlert","defensiveReady","defensiveSound","defensiveAt","handsAt","swingScale","procScale","reminderScale"},
+    {"crew","syncPP","secureDispel","secureBless","rebless","raidAura","supplyScope","supplyLead"},
 }
 local category,settings=nil,{}
 function ns.ValidOption(key,v)
@@ -141,6 +157,14 @@ end
 
 function ns.Command(input)
     local cmd,arg=input:lower():match("^%s*(%S*)%s*(.-)%s*$")
+    if cmd=="item" or cmd=="consumable" then return ns.SupplyCommand(arg) end
+    if cmd=="forget" then
+        if InCombatLockdown() then return ns.Say(L.COMBAT) end
+        if arg~="confirm" then return ns.Say(L.clearHint) end
+        ns.db.learnedCD,ns.db.learnedSeal={},{}
+        ns.SettingsChanged()
+        return ns.Say(L.resetLearned)
+    end
     if ns.GuideCommand(cmd,arg) then return end
     if cmd=="auto" or cmd=="automatic" then
         if arg=="" or arg=="status" then return ns.Say(ns.AutoStatus()) end
@@ -198,7 +222,7 @@ function ns.Command(input)
     if cmd=="style" and arg=="contrast" then arg="high" end
     if cmd=="targets" and arg=="auto" then arg="0" end
     if cmd=="seal" then
-        arg=({wisdom="wisdomSeal",light="lightSeal",fury="furySeal"})[arg] or arg
+        arg=({wisdom="wisdomSeal",light="lightSeal",fury="furySeal",justice="justiceSeal"})[arg] or arg
     end
     if cmd=="" or cmd=="panel" or cmd=="ui" then return ns.OpenPanel(arg) end
     if cmd=="on" or cmd=="off" then return ns.SetOption("enabled",cmd=="on") end
@@ -231,7 +255,7 @@ function ns.Command(input)
     end
     if cmd=="reset" or cmd=="center" then
         if InCombatLockdown() then return ns.Say(L.COMBAT) end
-        local values={x=defaults.x,y=defaults.y}
+        local values={x=defaults.x,y=defaults.y,swingX=0,swingY=0,reminderX=0,reminderY=0,procX=0,procY=0}
         if cmd=="reset" then values.size,values.scale=defaults.size,defaults.scale end
         return commit(values)
     end
@@ -267,11 +291,33 @@ function ns.InitSettings()
     -- Existing characters and profiles keep their manual choices until opted in.
     local db=type(TempoPaladinDB)=="table" and TempoPaladinDB or {automatic=true,blessing="auto"}
     for k,v in pairs(defaults) do if not ns.ValidOption(k,db[k]) then db[k]=v end end
+    -- Revision 2 kept character data and profiles flat. Add missing keys only.
+    -- Persist new fields on old snapshots without changing explicitly saved false values.
+    if type(db.tempoSchema)~="number" or db.tempoSchema<162 then
+        if type(db.profiles)=="table" and db.profiles~=db then
+            for _,profile in pairs(db.profiles) do
+                if type(profile)=="table" and profile~=db then
+                    for k,v in pairs(additions) do if profile[k]==nil then profile[k]=v end end
+                end
+            end
+        end
+        db.tempoSchema=162
+    end
+    for _,k in ipairs({"learnedCD","learnedSeal"}) do
+        local safe={}
+        if type(db[k])=="table" then
+            for id,v in pairs(db[k]) do
+                if type(id)=="string" and type(v)=="number" and v>0 and v<=7200 then safe[id]=v end
+            end
+        end
+        db[k]=safe
+    end
     db.unlocked=false
     if type(db.profiles)~="table" or db.profiles==db then db.profiles={} end
     ns.db,TempoPaladinDB=db,db
     local drink=type(db.drinkItem)=="number" and ns.Id(tostring(db.drinkItem))
     db.drinkItem=drink or 0
+    ns.SupplyInit()
     ns.NormalizeDanger()
     ns.InitCadence()
     SLASH_TEMPOPALADIN1="/tpal"

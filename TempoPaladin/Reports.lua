@@ -112,15 +112,18 @@ function ns.Observe(s,key,reason,now)
             fight.forecast=nil
         end
     end
-    if id and texture and (id~=fight.prev or reason~=fight.reason or s.cfg.mode~=fight.prevMode
+    if id and texture and (id~=fight.prev or reason~=fight.reason or s.echoPhase~=fight.phase or s.cfg.mode~=fight.prevMode
         or s.cfg.strategy~=fight.prevStrategy or s.cfg.automatic~=fight.prevAuto) then
         local rows=fight.rows
         if #rows==8 then table.remove(rows,1) end
         rows[#rows+1]={time=now-fight.start,reason=reason,spell=spell,targetHP=s.targetHP,health=s.health,
+            echoPhase=s.echoPhase,echoCount=s.echoStacks and s.echoStacks[s.active],
+            forecast1=ns.book.icons[s.nextKey],forecast2=ns.book.icons[s.laterKey],
+            forecast3=ns.book.icons[s.thirdKey],forecast4=ns.book.icons[s.fourthKey],
             texture=texture,floor=s.floor,commandStacks=s.commandStacks,righteousStacks=s.righteousStacks,mana=s.mana,maximum=s.maximum,left=s.left,span=s.span,
             mode=s.cfg.mode,strategy=s.cfg.strategy,automatic=s.cfg.automatic}
     end
-    fight.prev,fight.reason,fight.prevMode=id,reason,s.cfg.mode
+    fight.prev,fight.reason,fight.prevMode,fight.phase=id,reason,s.cfg.mode,s.echoPhase
     fight.prevStrategy,fight.prevAuto=s.cfg.strategy,s.cfg.automatic
 end
 
@@ -261,13 +264,21 @@ function ns.Report(cmd)
         local version,build,_,interface=GetBuildInfo()
         say(string.format(L.clientBuild,version,build,interface))
         local addon=C_AddOns and ns.GetPublic(C_AddOns.GetAddOnMetadata,"TempoPaladin","Version")
-        if type(addon)=="string" then say(L.loaded:format(addon).."  ·  r2") end
+        if type(addon)=="string" then say(L.loaded:format(addon)) end
         say(ns.Status())
         say(L.roleLine:format(L[ns.CombatRole(ns.book.known,ns.loadout.shield)],L[ns.db.build]))
         for _,k in ipairs(ns.spells) do
             if ns.book.known[k] then say(string.format(L.rank,label(k),ns.book.known[k],ns.book.icons[k] or "?")) end
         end
         say(L.echo.."   "..flag(ns.book.echo))
+        say(L.nativeEcho.."   "..flag(ns.nativeEchoOn).."   ·   "..L.procs.."   "..flag(ns.nativeProcsOn))
+        local cds,seals=0,0
+        for _ in pairs(ns.db.learnedCD) do cds=cds+1 end
+        for _ in pairs(ns.db.learnedSeal) do seals=seals+1 end
+        say(("Learned cooldowns   %d   ·   Seal durations   %d"):format(cds,seals))
+        if ns.last and ns.last.twistGuard then
+            say(L.echo.."   "..(ns.last.echoPhase or "Waiting").."   ·   "..L[ns.db.twistMode])
+        end
         return say(ns.Readings())
     end
     if not history[1] then return say(L.empty) end
