@@ -3,6 +3,7 @@
 local _,ns=...
 local fmt=string.format
 local route,field,current,archive="default","quest",nil,{}
+function ns.TwistRoute() return current end
 local function close()
     if not current then return end
     current.elapsed=GetTime()-current.start

@@ -37,6 +37,7 @@ local function restore(t,now)
     end
 end
 function ns.InitCadence(clear)
+    if clear and ns.ClearTwistStudy then ns.ClearTwistStudy() end
     local db=ns.db
     memory,byContext,last,expired,rejected,prior,reward={},{},nil,0,0,nil,nil
     if not modes[db.cadence] then db.cadence="off" end

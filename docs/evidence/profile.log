@@ -1,0 +1,180 @@
+BENCH 16.1.0 classic 1500 0.078000 1222.370 1787.989 1222.454 3750 0 0 0.000
+Passed with 1 simulated characters
+16.39% TempoPaladin/Paladin.lua:6
+7.09% tests/client.lua:72
+5.29% TempoPaladin/Paladin.lua:15
+5.12% TempoPaladin/Paladin.lua:30
+5.01% tests/client.lua:71
+4.41% TempoPaladin/Display.lua:366
+3.73% TempoPaladin/Paladin.lua:468
+2.72% TempoPaladin/Paladin.lua:360
+2.62% TempoPaladin/Paladin.lua:374
+2.57% TempoPaladin/Main.lua:58
+2.53% TempoPaladin/Main.lua:167
+2.51% TempoPaladin/Paladin.lua:11
+2.36% tests/client.lua:267
+2.08% TempoPaladin/Reports.lua:86
+1.81% TempoPaladin/Tracking.lua:149
+1.71% TempoPaladin/Paladin.lua:463
+1.67% tests/client.lua:24
+1.37% TempoPaladin/Paladin.lua:181
+BENCH 16.1.0 auras 1500 0.109000 1222.695 1434.274 1223.023 3750 0 0 0.000
+Passed with 1 simulated characters
+16.83% TempoPaladin/Paladin.lua:6
+6.24% tests/client.lua:72
+5.61% TempoPaladin/Paladin.lua:15
+5.56% TempoPaladin/Paladin.lua:210
+5.14% TempoPaladin/Party.lua:63
+4.97% tests/client.lua:71
+3.89% TempoPaladin/Paladin.lua:30
+3.20% TempoPaladin/Display.lua:366
+3.15% tests/paladin/client.lua:48
+2.72% TempoPaladin/Paladin.lua:468
+2.45% TempoPaladin/Main.lua:167
+2.00% TempoPaladin/Paladin.lua:11
+1.99% TempoPaladin/Paladin.lua:360
+1.94% tests/client.lua:267
+1.82% TempoPaladin/Paladin.lua:374
+1.82% TempoPaladin/Main.lua:58
+1.42% TempoPaladin/Reports.lua:86
+1.34% tests/client.lua:24
+BENCH 16.1.0 raid 1500 0.317000 1263.739 2688.480 1263.832 3750 0 0 0.000
+Passed with 1 simulated characters
+18.01% TempoPaladin/Paladin.lua:6
+9.85% TempoPaladin/Main.lua:167
+7.70% TempoPaladin/Paladin.lua:15
+7.66% TempoPaladin/Party.lua:11
+7.53% tests/client.lua:72
+5.31% tests/client.lua:71
+5.27% TempoPaladin/Party.lua:63
+4.18% tests/client.lua:24
+3.07% TempoPaladin/Party.lua:56
+2.60% tests/client.lua:304
+2.16% tests/client.lua:233
+1.85% TempoPaladin/Paladin.lua:210
+1.60% tests/client.lua:267
+1.38% TempoPaladin/Paladin.lua:30
+1.26% tests/bench.lua:24
+1.22% tests/bench.lua:52
+1.06% TempoPaladin/Display.lua:366
+1.03% tests/paladin/client.lua:48
+BENCH 16.2.0-rc.1 classic 1500 0.122000 1552.152 3327.254 1552.255 3750 0 0 0.000
+Passed with 1 simulated characters
+14.88% TempoPaladin/Paladin.lua:6
+6.22% tests/client.lua:72
+4.44% TempoPaladin/Paladin.lua:15
+4.35% TempoPaladin/Paladin.lua:30
+4.31% tests/client.lua:71
+3.67% TempoPaladin/Paladin.lua:568
+3.51% TempoPaladin/Display.lua:349
+3.02% tests/client.lua:267
+2.66% TempoPaladin/Paladin.lua:470
+2.55% TempoPaladin/Main.lua:172
+2.51% TempoPaladin/Main.lua:58
+2.45% TempoPaladin/Paladin.lua:456
+2.41% TempoPaladin/HUD.lua:397
+2.23% TempoPaladin/Reports.lua:86
+2.19% TempoPaladin/Paladin.lua:11
+1.91% tests/client.lua:24
+1.85% TempoPaladin/Paladin.lua:563
+1.79% TempoPaladin/Tracking.lua:151
+BENCH 16.2.0-rc.1 auras 1500 0.169000 1553.561 2223.935 1554.140 3750 0 0 0.000
+Passed with 1 simulated characters
+14.72% TempoPaladin/Paladin.lua:6
+6.06% TempoPaladin/Paladin.lua:258
+5.36% tests/client.lua:72
+5.04% TempoPaladin/Paladin.lua:15
+4.87% TempoPaladin/Party.lua:83
+4.42% tests/client.lua:71
+3.47% tests/paladin/client.lua:48
+2.67% TempoPaladin/Paladin.lua:30
+2.35% TempoPaladin/Precision.lua:144
+2.23% TempoPaladin/Priority.lua:294
+2.22% TempoPaladin/Display.lua:349
+2.13% TempoPaladin/Main.lua:172
+2.04% TempoPaladin/Paladin.lua:568
+1.89% tests/client.lua:267
+1.57% TempoPaladin/Paladin.lua:470
+1.48% TempoPaladin/Main.lua:58
+1.48% TempoPaladin/Paladin.lua:11
+1.43% TempoPaladin/HUD.lua:397
+BENCH 16.2.0-rc.1 raid 1500 0.596000 1596.320 1755.122 1596.494 3750 0 0 0.000
+Passed with 1 simulated characters
+18.25% TempoPaladin/Paladin.lua:6
+9.08% TempoPaladin/Main.lua:172
+8.26% TempoPaladin/Paladin.lua:15
+7.78% TempoPaladin/Party.lua:19
+7.19% tests/client.lua:72
+6.44% TempoPaladin/Party.lua:83
+5.35% tests/client.lua:71
+3.42% tests/client.lua:24
+2.46% TempoPaladin/Party.lua:76
+2.06% TempoPaladin/Paladin.lua:258
+1.98% tests/client.lua:304
+1.63% tests/client.lua:233
+1.33% tests/client.lua:267
+1.21% tests/bench.lua:24
+1.17% tests/paladin/client.lua:48
+0.98% TempoPaladin/Paladin.lua:30
+0.93% tests/bench.lua:52
+0.80% TempoPaladin/Precision.lua:144
+BENCH 17.0.0-rc.1 classic 1500 0.095000 1653.618 3112.224 1653.756 3750 0 0 0.000
+Passed with 1 simulated characters
+13.29% TempoPaladin/Paladin.lua:6
+5.49% tests/client.lua:72
+4.41% TempoPaladin/Paladin.lua:15
+4.07% tests/client.lua:71
+3.66% TempoPaladin/Display.lua:349
+3.52% TempoPaladin/Paladin.lua:576
+3.16% tests/client.lua:267
+2.76% TempoPaladin/Paladin.lua:478
+2.65% TempoPaladin/Paladin.lua:35
+2.58% TempoPaladin/Main.lua:58
+2.57% TempoPaladin/Main.lua:174
+2.34% TempoPaladin/Paladin.lua:464
+2.31% TempoPaladin/Reports.lua:91
+2.30% TempoPaladin/HUD.lua:397
+2.28% TempoPaladin/Paladin.lua:11
+2.05% tests/client.lua:24
+1.81% TempoPaladin/Paladin.lua:571
+1.77% TempoPaladin/Tracking.lua:151
+BENCH 17.0.0-rc.1 auras 1500 0.161000 1656.508 3134.803 1656.653 3750 0 0 0.000
+Passed with 1 simulated characters
+15.09% TempoPaladin/Paladin.lua:6
+6.22% TempoPaladin/Paladin.lua:263
+5.83% TempoPaladin/Paladin.lua:15
+5.10% tests/client.lua:72
+4.48% tests/client.lua:71
+3.87% tests/paladin/client.lua:48
+2.48% TempoPaladin/Display.lua:349
+2.48% TempoPaladin/Precision.lua:144
+2.45% TempoPaladin/Priority.lua:294
+2.36% TempoPaladin/Main.lua:174
+2.11% TempoPaladin/Paladin.lua:576
+2.10% tests/client.lua:267
+2.05% TempoPaladin/Paladin.lua:35
+1.72% TempoPaladin/Main.lua:58
+1.71% TempoPaladin/Paladin.lua:478
+1.58% TempoPaladin/Paladin.lua:464
+1.55% TempoPaladin/Precision.lua:120
+1.50% TempoPaladin/HUD.lua:397
+BENCH 17.0.0-rc.1 raid 1500 0.500000 1698.775 2001.437 1699.223 3750 0 0 0.000
+Passed with 1 simulated characters
+17.96% TempoPaladin/Paladin.lua:6
+9.25% TempoPaladin/Main.lua:174
+8.24% TempoPaladin/Paladin.lua:15
+7.73% TempoPaladin/Party.lua:19
+7.00% tests/client.lua:72
+6.50% TempoPaladin/Party.lua:83
+5.50% tests/client.lua:71
+3.34% tests/client.lua:24
+2.42% TempoPaladin/Party.lua:76
+2.02% TempoPaladin/Paladin.lua:263
+2.00% tests/client.lua:304
+1.64% tests/client.lua:233
+1.35% tests/client.lua:267
+1.21% tests/paladin/client.lua:48
+1.20% tests/bench.lua:24
+0.90% tests/bench.lua:52
+0.78% TempoPaladin/Party.lua:11
+0.78% TempoPaladin/Precision.lua:144

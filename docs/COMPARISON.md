@@ -1,14 +1,28 @@
 # Feature comparison
 
-This comparison uses the packaged TempoPaladin 16.1.0 Revision 2 and the attached ForeverRet 1.2.0. The final column describes the local 16.2.0-rc.1 build. The [test report](VALIDATION.md) separates direct Lua comparisons from source review and simulated client behavior.
+This comparison uses the packaged TempoPaladin 16.1.0 Revision 2 and the attached ForeverRet 1.2.0. The additional baseline is the [published 16.2.0-rc.1](https://github.com/Fict513/TempoPaladin/releases/tag/v16.2.0-rc.1). The final column describes the 17.0.0 release. The [test report](VALIDATION.md) separates direct Lua comparisons from source review and simulated client behavior.
 
 **What matched.** The primary pick agreed in 32 Echo observations and 15 additional role cases. Both cooldown scenarios matched the first and next picks. The reference talent allocations, gear dictionary and default supply lists also matched. This sample cannot establish universal parity, damage gains or identical rendering.
 
-**Why differences remain.** Explicit player choices, health and mana reserves, Hold, safe taunt conditions and accessible information govern TempoPaladin. The release adds manual group buttons as requested. It leaves ranks, gear, talents, consumable use and targeting to the player.
+**Why differences remain.** Explicit player choices, health and mana reserves, Hold, safe taunt conditions and accessible information govern TempoPaladin. The release retains the optional manual group buttons. It leaves ranks, gear, talents, consumable use and targeting to the player.
+
+## Changes since the 16.2 candidate
+
+| Area | 16.2.0-rc.1 | 17.0.0 |
+|---|---|---|
+| Judgement after Holy Strike | Omitted a +1.0s Judgement at 3.6s of seal life. | Allows it at 3.6s and 3.9s. Keeps the strict cutoff at 3.3s and the original clock for the next global spell. |
+| Eligible score | In isolated fixtures, matching Holy Shock and single-target Consecration each gave 0/0. | Both give 1/1. A different eligible spell increments a separate count. |
+| Replay | Up to eight prompts per fight with stored icons, health and phase. | Retains the old replay. Adds 24 changes and 12 Echo attempts for each of 20 recent fights. Shows a previous option, original costs and observed casts. |
+| Echo | Live cues and a guard. No post-fight attempt sequence. | Separates request, swap, aura confirmation, swing, clearance and return. Tracks timeouts, avoidance, reset, expiry and unavailable readings. |
+| Leveling | Cadence and Momentum compare related choices and pull recovery. | Adds paired mode summaries, net health loss, known mana costs, median times and comparable cycle XP/h. No automatic switching. |
+| Diagnostics | Status, learned timing counts and current cues. | Optional plain data for an offline decision replay. No automatic transmission. Capture starts off and does not enter profiles. |
+| Costs | See the original and repeated tests in the test report. | More retained history. The [benchmark](VALIDATION.md#performance) separates solo, aura-heavy, raid and long-session costs. |
+
+The reference comparison checks the original spells and representative choices. Its diagnostic marker and rotation logs serve a different purpose from the new post-fight comparison. The new review labels, matched cycles and anonymous replay are covered by dedicated TempoPaladin tests.
 
 ## Rotation and timing
 
-| Area | Revision 2 | ForeverRet 1.2.0 | TempoPaladin 16.2.0-rc.1 |
+| Area | Revision 2 | ForeverRet 1.2.0 | TempoPaladin 17.0.0 |
 |---|---|---|---|
 | **Echo timing** | Offers Judgement during the wait for a hit if it is ready. Tracks the return after a swing and confirmed stack consumption. | Retribution excludes Judgement from its current pick while a twist is pending on the secondary seal. | Blocks current and projected Judgement throughout a matched swap, with a bounded wait and a separate return phase. The eight previously divergent samples agree. |
 | **Spell queue** | Advanced mode can display up to four follow-ups. They must already be ready, affordable and plausible within the seal and target lifetime. | Projects two to four icons in total. Advances the clock, handles Judgement separately from the global cooldown and permits spells to recur after cooldown. | Advanced projects up to four follow-ups over six seconds, with a global clock, off-GCD Judgement, cooldown reuse, reserves and expiry checks. Classic keeps its opt-in preview. |
@@ -22,7 +36,7 @@ This comparison uses the packaged TempoPaladin 16.1.0 Revision 2 and the attache
 
 ## Groups and raid preparation
 
-| Area | Revision 2 | ForeverRet 1.2.0 | TempoPaladin 16.2.0-rc.1 |
+| Area | Revision 2 | ForeverRet 1.2.0 | TempoPaladin 17.0.0 |
 |---|---|---|---|
 | **PallyPower** | When enabled and grouped, detects a locally loaded PallyPower and defers automatic buffs. No assignment exchange. | Can request, receive and display assignments when local PallyPower is absent. Reads ForeverPower self-blessing assignments too. | Local deferral, optional PLPWR requests and assignment reception, live ForeverPower class API reads. Outbound sync is limited to a request and starts off. |
 | **Raid dispels** | Has a 40-slot preview and passive numbered poison, disease and magic indicators. The player selects a target and casts. | Adds named, class-colored unit buttons with game-rendered debuff indicators and user-clicked Cleanse or Purify. Party and raid layouts can move separately. | Passive grid, multiple-effect marker, optional named unit buttons and native overlay. Fixed roster layout and user click. Full 40-slot test. |
@@ -33,14 +47,14 @@ This comparison uses the packaged TempoPaladin 16.1.0 Revision 2 and the attache
 
 ## HUD, controls and diagnostics
 
-| Area | Revision 2 | ForeverRet 1.2.0 | TempoPaladin 16.2.0-rc.1 |
+| Area | Revision 2 | ForeverRet 1.2.0 | TempoPaladin 17.0.0 |
 |---|---|---|---|
 | **Procs and block charges** | Displays the first readable tracked proc and its timer. Checks Holy Shield separately for rotation advice. | Has separate Crusader, Destiny and Vengeance indicators. Tank mode adds Holy Shield and Redoubt charge displays. | Five simultaneous slots, durations and readable counts or charges. Uses canonical IDs only. |
 | **Defensive alerts** | Has survival recommendations, including Bulwark, immunities, heals and Lay on Hands. | Adds independent defensive thresholds, alert sounds and a separate defensive-ready icon when health is unavailable. | Separate defense and emergency thresholds with visual and optional sound cues. Readiness-only fallback can be disabled. |
 | **Action bars** | Checks standard action slots and resolvable macros for exact-rank key hints. Reports old direct spell ranks and leaves replacement to the player. | Also scans Bartender4, Dominos and ElvUI buttons. Offers a user-requested out-of-combat rank replacement action. | Adds three bar adapters, still requires a matched spell rank. No slot replacement. |
 | **Panel layout** | One main HUD with selectable styles, scale, idle opacity, previews, countdowns and swing timing. | Adds independent positioning for the reminder row and swing/Echo bar, adjustable bar dimensions and a reminders-only mode. | Independent scales and drag offsets for swing, procs and reminders. Tuning and Supply check join the gilded panel. No separate reminders-only profile. |
 | **Russian interface** | Uses English interface text and localized spell or item names from WoW. Gear and talent controls already support tooltips and Shift-click links. | Includes a Russian interface catalog and spell links within settings. | English controls with localized client names. A Russian translation was outside the requested release scope. |
-| **Echo diagnostics** | Includes decision explanations, fight reports, checks and replay. No dedicated Echo mistake marker or matching diagnostic export. | Offers a keybound Echo error marker, decision logging, a glow test and a copyable bug report with Echo details. | Existing replay, check and decision tools plus native status, learned timing counts and current guarded phase. No dedicated marker binding, glow test or export. |
+| **Echo diagnostics** | Includes decision explanations, fight reports, checks and replay. No dedicated Echo mistake marker or matching diagnostic export. | Offers a keybound Echo error marker, decision logging, a glow test and a copyable bug report with Echo details. | Post-fight attempt history, explicit unavailable results and a bounded anonymous decision export. No dedicated marker binding or glow test. |
 | **Version notices** | No peer-based version exchange or bundled community prompt. | Can announce an available update based on versions seen in group or guild messages. Also includes a Discord prompt. | Retains local version reporting. No guild or peer version traffic, social prompts or publication. |
 
 ## Verification index

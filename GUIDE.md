@@ -1,20 +1,74 @@
-# TempoPaladin 16.2.0-rc.1
+# TempoPaladin 17.0.0
 
 **WoW Forever · Paladin levels 1–60 · Interface 16001**
 
-[Download RC1](https://github.com/Fict513/TempoPaladin/releases/download/v16.2.0-rc.1/TempoPaladin-16.2.0-rc.1-WoW-Forever.zip) · [Installation and rollback](docs/INSTALL.md) · [First pull](#first-pull) · [Forecasts](#rotation-and-forecasts) · [Seal twisting](#seal-twisting) · [Group tools](#group-tools) · [Supply check](#supply-check) · [HUD](#reading-the-hud)
+[Download 17.0.0](https://github.com/Fict513/TempoPaladin/releases/download/v17.0.0/TempoPaladin-17.0.0-WoW-Forever.zip) · [Installation and rollback](docs/INSTALL.md) · [First pull](#first-pull) · [Fight review](#fight-review) · [Forecasts](#rotation-and-forecasts) · [Seal twisting](#seal-twisting) · [Group tools](#group-tools) · [Supply check](#supply-check) · [HUD](#reading-the-hud)
 
 TempoPaladin shows the next action to consider. You choose the target and press every ability yourself. The controls are in English. Your client supplies the spell names and icons.
 
-**Release candidate.** These illustrations use the actual panel layout and gilded textures in a local simulator. Fonts, icons, names, inventory and timing are examples. In-game testing remains open. Before trying the candidate, back up the previous addon folder and each character’s saved variables with WoW closed.
+**About the illustrations.** These illustrations use the actual panel layout and gilded textures in a local simulator. Fonts, icons, names, inventory and timing are examples. In-game testing remains open. Before upgrading, back up the previous addon folder and each character’s saved variables with WoW closed.
+
+## Fight review
+
+After a pull, type `/tpal review` or select **Replay → Fight review**. Fight 1 is the most recent. Open `/tpal review 2` for the previous pull. Use the upper arrows to switch fights and the lower arrows to move between changes. Entering combat closes the panel. Classic remains the default HUD.
+
+<img src="pictures/replay.png" alt="The existing Replay panel with its new Fight review button" width="720">
+
+### Read the timeline
+
+Start with the highlighted change. **Prompt** shows the large icon, **First forecast** shows its first conditional follow-up and **Manual cast** shows a successful player spell event. A different spell is recorded without judging the player's choice. The first forecast can be blank when preview is off, while a twist is pending or when no follow-up is safe to show.
+
+<img src="pictures/timeline.png" alt="A simulated Judgement cue and the mana calculation for a lost Consecration forecast" width="720">
+
+At **+3.8 seconds** in this Advanced example, Consecration disappeared from the forecast. The player had 170 mana. Spending 120 would leave 50, which is 40 short of the 90 reserved for healing. It would take **210 mana** to fit that spell by itself while preserving the reserve. If the forecast would fit by itself but fail after the prompt, the line subtracts both costs. A spell that fits the budget can still be unavailable because of range, control effects, cooldowns or movement.
+
+The reason describes a condition the addon could observe at the time. If several things changed, the panel shows one. The arrows let you check the neighboring prompts. A target switch, unavailable value, Hold, an emergency or a missing cast is labeled separately. The timeline keeps the last 24 changes and 12 Echo attempts for each of 20 completed fights. Reloading clears these details. The older eight-icon replay stays available for up to 100 fights in the same session.
+
+### Inspect a twist
+
+Use `/tpal echoes` or `/tpal echoes 2`. Read down from the requested seal pair to the swap cast, aura confirmation, main-hand swing, cleared old stack and return cast. A dash means that step was unobserved. A manual return is listed even when the preceding wait ended without release evidence.
+
+<img src="pictures/attempt.png" alt="Echo event times and a simulated observed release" width="720">
+
+| Result | How to interpret it |
+|---|---|
+| Release observed | The new seal was visible. A qualifying swing and old-stack clearance were close together, before expiry and timeout. Either event may arrive first. This cannot establish damage. |
+| Avoidance observed | The target reported an avoidance. The event may belong to another attacker. |
+| Stacks expired | The old stack reached its observed expiry before release could be established. |
+| Timeout | The wait ended. A return prompt by itself cannot confirm release. |
+| Attempt reset | The observation ended, for example on a target change. |
+| Reading unavailable | Hidden data, a short swing or ambiguous ordering prevented a conclusion. This counts as neither a release nor a miss. |
+| No swap observed | A prompt appeared without an observed matching seal cast. |
+
+### Compare Fast and Mana saving
+
+Use `/tpal study` or **Compare**. Enable `/tpal playbook on` and `/tpal echo on` with the required ability, seals and suitable gear. Do a series of like solo leveling pulls with `/tpal twistMode fast`, then another with `/tpal twistMode mana`. Aim for at least **four kills in a row per mode**. The next comparable pull finishes the preceding cycle. Return within 30 seconds and keep the route, role, gear, level, target family, settings, reserve, seal pair and reward the same.
+
+<img src="pictures/study.png" alt="Matched session results for two sets of simulated pulls" width="720">
+
+The view needs three complete cycles in each mode. It uses the most recent eligible group, drawn from up to 96 qualifying kills this session. Each pull must have a confirmed release. A mode label records the setting during the pull. It cannot prove that the player followed every later return cue.
+
+Compare time, recovery and resources together. Recovery includes travel. Health loss is the net drop in percentage points. Mana spent sums readable spell costs. XP per hour uses total comparable XP divided by the summed fight and recovery time in hours. An isolated reward of equal size must be observed near each kill. Multiple gains in a single XP update can still be indistinguishable. Mismatched or sparse groups show **Insufficient evidence**. These figures never switch modes. The numbers in this illustration are synthetic.
+
+### Capture a reproducible decision
+
+1. Before the pull, use `/tpal capture on` or press **Capture off** in the Export tab. This per-character preference starts off and stays separate from profiles.
+2. Finish the pull. Use `/tpal export` or `/tpal export 3` to pick a fight. Choose **Select for copy**, then **Ctrl+C**. Save the one-line text in a plain text file if you need it. Nothing is sent automatically.
+3. Use `/tpal capture off` to discard every local sample. Reloading clears samples too. Copies you saved outside WoW remain yours to manage.
+
+<img src="pictures/capture.png" alt="Local capture controls showing the beginning of a simulated fixture" width="720">
+
+Only changed, eligible combat decisions are sampled, at most four per second. The last eight samples per fight survive for up to five completed fights. The 16 KiB format excludes names, GUIDs, chat, guild, realm, account, exact locations, absolute clock times and free-form text. Treat any file you copy as your own data.
+
+From the extracted **source** root, run `lua5.1 tools/replay17.lua docs/evidence/fixture.txt` or substitute your own file. The tool runs the rotation and leveling chooser offline and checks the recorded result. It preserves a Cadence override as a separate flag. It cannot retrain the playbook or reconstruct a complete fight from sampled decisions.
 
 ## Start Auto leveling
 
 1. Close WoW. Move your previous TempoPaladin folder outside AddOns and keep it as a backup. Extract the ZIP into `_forever_\Interface\AddOns`. Check for a single `TempoPaladin\TempoPaladin.toc` inside AddOns.
-2. Enable TempoPaladin at character selection and log in on a Paladin. Use `/tpal check` and look for **TempoPaladin 16.2.0-rc.1 loaded**. Existing 16.1.0 characters keep their Auto setting. New characters start with Auto enabled. Use `/tpal auto on` after upgrading from before 16.1 or loading an older profile if you want automatic fight detection.
+2. Enable TempoPaladin at character selection and log in on a Paladin. Use `/tpal check` and look for **TempoPaladin 17.0.0 loaded**. Existing characters keep their Auto setting. New characters start with Auto enabled. Use `/tpal auto on` after upgrading from before 16.1 or loading an older profile if you want automatic fight detection.
 3. Target a hostile NPC. Try `/tpal auto` to see the current plan or `/tpal why` to learn why a spell is showing. Click **Auto leveling** in `/tpal` to toggle it.
 
-![Simulated Overview panel with Auto leveling selected](pictures/overview.png)
+<img src="pictures/overview.png" alt="Simulated Overview panel with Auto leveling selected" width="720">
 
 *Offline panel preview with example spell art. The game supplies your spell icons.*
 
@@ -67,9 +121,9 @@ Between fights, open **Overview → Guides** or type `/tpal guides`. The **Guide
 - `/tpal blessing auto` adapts your personal blessing to your role. You can choose `might`, `wisdom`, `kings` or `off` instead. `/tpal renew off` disables the two-minute refresh reminder. Additional aura choices include `/tpal aura sanctity`, `/tpal aura concentration` and `/tpal aura resistance` for fire resistance.
 ## Rotation and forecasts
 
-Open **Guides → Tuning → Rotation** or type `/tpal tuning rotation`. Select **Advanced** on the HUD layout control, or use `/tpal cockpit advanced`. Classic keeps the previous preview behavior. Minimal hides the extended forecast.
+Open **Guides → Tuning → Rotation** or type `/tpal tuning rotation`. Select **Advanced** on the HUD layout control, or use `/tpal cockpit advanced`. Classic keeps its optional preview. Minimal hides the extended forecast.
 
-![Rotation page with separate role thresholds and the Advanced cockpit](pictures/rotation.png)
+<img src="pictures/rotation.png" alt="Rotation page with separate role thresholds and the Advanced cockpit" width="720">
 
 Read the large icon first. The smaller icons describe up to four possible follow-ups over the next six seconds. For example, if Judgement has one second left and Holy Strike is ready, you can see Holy Strike followed by Judgement. Recheck the large icon after each action. Cooldowns, movement, target changes, a shorter expected fight or a healing reserve can shorten or clear the line.
 
@@ -81,13 +135,15 @@ Read the large icon first. The smaller icons describe up to four possible follow
 
 **Solo Consecration** starts off. Use `/tpal ground on` to allow it in melee. The initial minimums are 70% for Ret, 20% for Tank and 20% for Shock. Adjust them with `/tpal groundMana 70`, `/tpal tankMana 20` or `/tpal shockMana 20`. Auto role during ordinary Auto leveling keeps the higher leveling minimum. Your reserve still applies. Confirm the area is safe before casting.
 
+**Judgement timing.** Judgement can fit before the global cooldown ends. The next global action still waits for the original clock. A forecast must clear both your response allowance and the seal refresh window. Use `/tpal scores` to compare eligible casts, including Holy Shock and single-target Consecration. Passive icons, interrupted casts and unreadable events provide no score.
+
 **Learning.** The addon remembers readable cooldown and seal durations per character. A forecast can use past durations when a timer is missing. A hidden value stays unknown. Use `/tpal check` to see the counts and `/tpal forget confirm` outside combat to clear these timings. New observations can immediately teach them again.
 
 ## Seal twisting
 
 Open `/tpal tuning twist`. With Unsealed Wrath learned, enable **Echo swaps**, **Echo cues** and the swing bar. Set one to three stacks, initially three. Leave swaps off to keep the usual seal behavior.
 
-![Echo settings with mode, stack threshold, native meter and alerts](pictures/twist.png)
+<img src="pictures/twist.png" alt="Echo settings with mode, stack threshold, native meter and alerts" width="720">
 
 | Cue | Your next step |
 |---|---|
@@ -120,7 +176,7 @@ Hidden auras and unavailable threat data can leave indicators blank. Check your 
 
 ### Assignments and clicks
 
-![Group tools, including optional sync and two separate secure button switches](pictures/group.png)
+<img src="pictures/group.png" alt="Group tools, including optional sync and two separate secure button switches" width="720">
 
 1. Open `/tpal tuning group` between pulls. With **PallyPower** enabled, the addon defers automatic choices to local PallyPower. An active ForeverPower API can supply class blessings. Use `/tpal blessing auto` and `/tpal aura auto` for assignment-aware personal cues.
 2. **Sync assignments** starts off. Without local PallyPower, opting in lets TempoPaladin request assignments from the current group using the PallyPower addon channel. It sends a short request outside combat and listens for group assignments. Use `/tpal buffs` to review them. Verify unusual assignments with your group.
@@ -132,7 +188,7 @@ Hidden auras and unavailable threat data can leave indicators blank. Check your 
 
 Open **Bags → Check buffs** or `/tpal provision`. The build selection controls the default list. Shockadin shares the damage list. A number is the quantity of the selected item in your bags. **Active**, **Renew** and **Missing** describe the effect. **Unknown** or **?** means that a reading was unavailable.
 
-![Supply check with item names, stock, renewal window and reminder scope](pictures/provision.png)
+<img src="pictures/provision.png" alt="Supply check with item names, stock, renewal window and reminder scope" width="720">
 
 - Cycle **Remind me** through Off, In a raid, In a group or Always. The reminder is outside combat only and shows the first known missing or expiring effect for an item in stock. The initial renewal window is five minutes. Choose 0–30 with **Renew at**.
 - To track an extra item, type `/tpal item add ` and paste its item link or numeric ID. If the use spell differs from the aura, enter `/tpal item add ITEM_ID AURA_SPELL_ID` with both numbers. Verify that the effect in game matches your selection.
@@ -143,7 +199,7 @@ Open **Bags → Check buffs** or `/tpal provision`. The build selection controls
 
 Type `/tpal cadence shadow` to compare your manual choices while the normal icon stays in place. Use `/tpal cadence` between pulls to inspect the comparison. Select **Live advice** only if you want Cadence to change the recommended opener. Auto leveling leaves your Cadence setting alone. Pulls that change strategy or fight type are excluded from comparisons. Fast and Mana saving pulls use separate histories when Echo is learned and enabled. Changing an enabled twist threshold or Consecration plan can also start a new comparison.
 
-![Cadence controls in a simulated session](pictures/cadence.png)
+<img src="pictures/cadence.png" alt="Cadence controls in a simulated session" width="720">
 
 | Command | What it does |
 | --- | --- |
@@ -228,13 +284,13 @@ The gold bar tracks the current seal. The blue bar shows mana and the white line
 
 ### Move displays and set warnings
 
-![HUD layout with independent scales and the unlock button](pictures/layout.png)
+<img src="pictures/layout.png" alt="HUD layout with independent scales and the unlock button" width="720">
 
 Open `/tpal tuning layout` outside combat and click **Unlock HUD**. Drag the main icon, swing and Echo display, reminders and effects using their own handles. Click **Lock HUD** when finished. The three small displays keep offsets from the main icon and have separate 75–150% scales. Use `/tpal center` to recenter the group and clear offsets. Select **All settings** for the standard client controls.
 
 Crusader, Destiny, Vengeance, Holy Shield and Redoubt can appear together. Look for seconds remaining and count or charges where the client supplies them. **Native Echo** requests client-rendered slots for both rows. If setup is unavailable, the fallback uses readable effects only. `/tpal check` reports which rows are using native display. Missing icons can reflect restrictions.
 
-![Warnings page with independent visual, sound and health options](pictures/alerts.png)
+<img src="pictures/alerts.png" alt="Warnings page with independent visual, sound and health options" width="720">
 
 Use `/tpal tuning alerts` to adjust the warning and emergency thresholds, initially 35% and 15%. These cues are separate from the primary healing threshold. **Ready alert** can show an available defense when health is hidden. It does not estimate your health. A tank who loses confirmed aggro can see a short warning. Sounds for Echo, defenses and aggro loss each start off. Set Echo sound on the Echo & seals page.
 
@@ -252,7 +308,7 @@ Use `/tpal tuning alerts` to adjust the warning and emergency thresholds, initia
 
 **Dispel and stun.** Purify and Cleanse require a matching readable harmful effect on you. Use `/tpal dispel off` to hide those prompts. Hammer of Justice defaults to interruptible heals. `/tpal stun smart` adds other interruptible casts while you are losing health quickly. Choose `all` or `off` for all interruptible casts or none. Check whether the enemy can be stunned.
 
-## Review a fight
+## Session reports and HUD replay
 
 - `/tpal insights` shows seal uptime and how much eligible time was readable, lowest mana, successful casts, estimated spending, confirmed kills and seconds per kill. Only a readable kill credited to your character counts. Time per kill divides encounter time by credited kills. A missing spell cost suppresses the spending estimate.
 - Early refreshes count a same-seal recast more than a second before the configured refresh window. Missed Judgements count uninterrupted prompts lasting at least two seconds without a successful Judgement. Base healing per mana uses the listed minimum of recognized healing ranks. It cannot measure actual healing, overhealing or DPS.
@@ -264,7 +320,7 @@ Use `/tpal tuning alerts` to adjust the warning and emergency thresholds, initia
 
 Start with `/tpal check`, `/tpal restrictions` and `/tpal raidtest`. Test an ordinary pull before attempting a pack. Verify trainer ranks, cooldowns, Echo release, the HUD layout, sound levels, native counters and saved preferences after a reload. Ask a party member before testing assignments and manual clicks. The offline tests cannot establish real combat performance or damage gains.
 
-To stop using the candidate, disable it at character selection. For a full rollback, exit the client, move the candidate folder outside AddOns, restore the complete Revision 2 folder and restore that character’s saved variables from the matching backup. Keep your current saves separately before restoring older ones.
+To stop using TempoPaladin, disable it at character selection. For a full rollback, exit the client, move the 17.0.0 folder outside AddOns, restore the complete previous addon folder and restore that character’s saved variables from the matching backup. Keep your current saves separately before restoring older ones.
 
 ## Credits
 

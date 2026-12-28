@@ -95,11 +95,13 @@ update=function()
     ns.AssessCast(s)
     local key,reason=ns.Choose(s)
     key,reason=ns.LevelingChoice(s,key,reason)
+    local base,baseReason=key,reason
     key,reason=ns.CadenceChoice(s,key,reason)
     if reason=="NEXT_PULL" then ns.CountRecoveryHold(s.swingEnd) end
     s.nextKey,s.laterKey,s.thirdKey,s.fourthKey=ns.ForecastQueue(s,key,reason)
     ns.last,ns.key,ns.reason=s,key,reason
     ns.Observe(s,key,reason,now)
+    ns.ReviewObserve(s,key,reason,base,baseReason)
     ns.PartyDisplay(s)
     ns.Render(s,key,reason)
     if s.expires then consider(s.expires-ns.db.refresh) consider(s.expires) end
@@ -210,7 +212,9 @@ events:SetScript("OnEvent",function(self,event,unit,second,third)
         if ns.db.enabled and ns.db.supplyScope~="off" and not InCombatLockdown() then queue() end
         return ns.CheckSupplies()
     end
-    if event=="PLAYER_TARGET_CHANGED" then ns.PullTargetChanged() end
+    if event=="PLAYER_TARGET_CHANGED" then ns.PullTargetChanged() ns.ReviewReset("target") end
+    if event=="ADDON_RESTRICTION_STATE_CHANGED" then ns.ReviewReset("unknown") end
+    if event=="PLAYER_DEAD" then ns.ReviewReset("reset") end
     if event=="ADDON_RESTRICTION_STATE_CHANGED" or event=="PLAYER_LEAVING_WORLD" then ns.MeterReset() end
     if event=="PLAYER_DEAD" or event=="PLAYER_ENTERING_WORLD"
         or event=="PLAYER_LEAVING_WORLD" or event=="ADDON_RESTRICTION_STATE_CHANGED"
@@ -296,8 +300,9 @@ events:SetScript("OnEvent",function(self,event,unit,second,third)
     elseif event=="UNIT_SPELLCAST_SUCCEEDED" then
         if not ns.Readable(unit) or unit~="player" or not ns.book then return end
         if not ns.db.enabled then return end
-        if not ns.Number(third) then ns.AutoSealCast(nil) ns.PullCast(nil) ns.Success(nil,nil,nil) return end
+        if not ns.Number(third) then ns.ReviewCast(nil) ns.AutoSealCast(nil) ns.PullCast(nil) ns.Success(nil,nil,nil) return end
         local key=ns.book.keys[third]
+        ns.ReviewCast(key)
         ns.AutoSealCast(key)
         ns.PullCast(key)
         local amount=ns.SpellCost(third)

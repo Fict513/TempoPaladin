@@ -1,0 +1,24 @@
+r2 TempoPaladin-16.1.0-r2-WoW-Forever.zip 7829a619aa4e5f9ba2339301c399f01d9e9a3915331f793ebb2cd84cd44e0e65
+rc1 TempoPaladin-16.2.0-rc.1-WoW-Forever.zip cbbcd9c29dfb332f0ee08f88ce80fc1deae44e16b3a736d01149c95da2bfdeac
+off TempoPaladin-17.0.0-WoW-Forever.zip df91f27989767d5edfb6967b37dfc5966a7166c7126836c7a139d31668dd97ac
+on TempoPaladin-17.0.0-WoW-Forever.zip df91f27989767d5edfb6967b37dfc5966a7166c7126836c7a139d31668dd97ac
+classic r2 process_cpu_ms=281.25 burst_us=42.0 start_kib=1202.092 after_gc_kib=1202.232 retained_delta_kib=0.14 usability_calls=15000 stale=0
+classic rc1 process_cpu_ms=343.75 burst_us=49.167 start_kib=1530.495 after_gc_kib=1530.636 retained_delta_kib=0.141 usability_calls=15000 stale=0
+classic off process_cpu_ms=343.75 burst_us=51.333 start_kib=1631.619 after_gc_kib=1631.9 retained_delta_kib=0.281 usability_calls=15000 stale=0
+classic on process_cpu_ms=359.375 burst_us=52.667 start_kib=1645.339 after_gc_kib=1653.386 retained_delta_kib=8.047 usability_calls=15000 stale=0
+advanced r2 process_cpu_ms=296.875 burst_us=44.0 start_kib=1202.311 after_gc_kib=1202.451 retained_delta_kib=0.14 usability_calls=15000 stale=0
+advanced rc1 process_cpu_ms=437.5 burst_us=64.667 start_kib=1531.3 after_gc_kib=1531.44 retained_delta_kib=0.14 usability_calls=15000 stale=0
+advanced off process_cpu_ms=468.75 burst_us=68.833 start_kib=1633.674 after_gc_kib=1633.814 retained_delta_kib=0.14 usability_calls=15000 stale=0
+advanced on process_cpu_ms=453.125 burst_us=68.667 start_kib=1647.394 after_gc_kib=1655.597 retained_delta_kib=8.203 usability_calls=15000 stale=0
+auras r2 process_cpu_ms=390.625 burst_us=59.833 start_kib=1202.35 after_gc_kib=1202.49 retained_delta_kib=0.14 usability_calls=15000 stale=0
+auras rc1 process_cpu_ms=593.75 burst_us=91.0 start_kib=1531.581 after_gc_kib=1531.722 retained_delta_kib=0.141 usability_calls=15000 stale=0
+auras off process_cpu_ms=593.75 burst_us=89.833 start_kib=1633.955 after_gc_kib=1633.939 retained_delta_kib=-0.016 usability_calls=15000 stale=0
+auras on process_cpu_ms=593.75 burst_us=88.167 start_kib=1647.675 after_gc_kib=1655.878 retained_delta_kib=8.203 usability_calls=15000 stale=0
+raid r2 process_cpu_ms=390.625 burst_us=171.667 start_kib=1242.874 after_gc_kib=1243.015 retained_delta_kib=0.141 usability_calls=4500 stale=0
+raid rc1 process_cpu_ms=531.25 burst_us=235.0 start_kib=1573.197 after_gc_kib=1573.338 retained_delta_kib=0.141 usability_calls=4500 stale=0
+raid off process_cpu_ms=546.875 burst_us=238.889 start_kib=1675.571 after_gc_kib=1675.712 retained_delta_kib=0.141 usability_calls=4500 stale=0
+raid on process_cpu_ms=546.875 burst_us=243.333 start_kib=1689.291 after_gc_kib=1697.494 retained_delta_kib=8.203 usability_calls=4500 stale=0
+session r2 process_cpu_ms=906.25 burst_us=47.833 start_kib=1237.554 after_gc_kib=1900.312 retained_delta_kib=662.758 usability_calls=46800 stale=0
+session rc1 process_cpu_ms=1328.125 burst_us=70.833 start_kib=1591.543 after_gc_kib=2725.551 retained_delta_kib=1134.008 usability_calls=46800 stale=0
+session off process_cpu_ms=1390.625 burst_us=75.0 start_kib=1787.667 after_gc_kib=3287.331 retained_delta_kib=1499.664 usability_calls=46800 stale=0
+session on process_cpu_ms=1703.125 burst_us=91.611 start_kib=1917.887 after_gc_kib=3398.629 retained_delta_kib=1480.742 usability_calls=46800 stale=0

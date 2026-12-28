@@ -1,0 +1,113 @@
+TempoPaladin-16.2.0-rc.1-WoW-Forever.zip 47 files cbbcd9c29dfb332f0ee08f88ce80fc1deae44e16b3a736d01149c95da2bfdeac
+WoW validator PASS Checked 1 TOC(s), 41 reference(s), 8 TGA texture(s).
+Static checks only; does not replace in-game client validation.
+Compile 36 Lua files PASS
+Compile 33 test and renderer Lua files PASS
+adaptive PASS Passed with 5 simulated characters
+automatic PASS Passed with 7 simulated characters
+cadence PASS Passed with 2 simulated characters
+combat162 PASS Passed with 31 simulated characters
+combat162queue PASS Passed with 2 simulated characters
+combat162roles PASS Passed with 6 simulated characters
+companion PASS Passed with 4 simulated characters
+controls PASS Passed with 4 simulated characters
+events PASS Passed with 2 simulated characters
+field PASS Passed with 1 simulated characters
+group162 PASS Passed with 7 simulated characters
+hud162 PASS Passed with 4 simulated characters
+hud162native PASS Passed with 3 simulated characters
+hud2 PASS Passed with 2 simulated characters
+insights2 PASS Passed with 1 simulated characters
+leveling PASS Passed with 3 simulated characters
+levels162 PASS 1800 role decisions with 2672 follow-up slots
+Passed with 3 simulated characters
+meter PASS Passed with 1 simulated characters
+momentum PASS Passed with 1 simulated characters
+party PASS Passed with 1 simulated characters
+priority PASS 28 priority cases passed in both orders
+progression PASS balanced   311 changed decisions out of 2880
+speed   271 changed decisions out of 2880
+sustain   383 changed decisions out of 2880
+aoe   622 changed decisions out of 2880
+Compared 11520 paired decisions, 1587 changes
+Checked 2880 automatic leveling decisions across levels 1-60
+Distinct decision tables   1.0 1000   16.2 2
+1,000 steady updates   IsSpellUsable calls   1.0 4000   16.2 2000
+Passed with 17 simulated characters
+Passed with 21 simulated characters
+release162 PASS Passed with 2 simulated characters
+reports PASS Passed with 1 simulated characters
+roles PASS Passed with 4 simulated characters
+safety PASS Passed with 2 simulated characters
+strategy162 PASS Passed with 2 simulated characters
+studio PASS Passed with 1 simulated characters
+workshop PASS Passed with 6 simulated characters
+29 suites
+Reference replay PASS ret levels 20 51 equal? True
+prot levels 21 51 equal? True
+ret end 19 51 equal? True
+shock end 21 51 equal? True
+tank end 19 51 equal? True
+Gear dictionary 48 48 True
+ret gear 16 equal? True True
+prot gear 17 equal? True True
+shock gear 16 equal? True True
+ret supply 8 29 equal? True
+tank supply 6 16 equal? True
+unique bag IDs 33
+OBS	on	true	righteous	command	true	0.5	3	strike	strike
+OBS	on	true	righteous	command	true	1.7	3	strike	strike
+OBS	off	true	righteous	command	true	0.5	3	judge	judge
+OBS	off	true	righteous	command	true	1.7	3	judge	judge
+OBS	on	true	righteous	command	false	0.5	3	strike	strike
+OBS	on	true	righteous	command	false	1.7	3	strike	strike
+OBS	off	true	righteous	command	false	0.5	3	strike	strike
+OBS	off	true	righteous	command	false	1.7	3	strike	strike
+OBS	on	true	command	righteous	true	0.5	3	strike	strike
+OBS	on	true	command	righteous	true	1.7	3	strike	strike
+OBS	off	true	command	righteous	true	0.5	3	judge	judge
+OBS	off	true	command	righteous	true	1.7	3	judge	judge
+OBS	on	true	command	righteous	false	0.5	3	strike	strike
+OBS	on	true	command	righteous	false	1.7	3	strike	strike
+OBS	off	true	command	righteous	false	0.5	3	strike	strike
+OBS	off	true	command	righteous	false	1.7	3	strike	strike
+OBS	on	false	righteous	command	true	0.5	3	strike	strike
+OBS	on	false	righteous	command	true	1.7	3	strike	strike
+OBS	off	false	righteous	command	true	0.5	3	judge	judge
+OBS	off	false	righteous	command	true	1.7	3	judge	judge
+OBS	on	false	righteous	command	false	0.5	3	strike	strike
+OBS	on	false	righteous	command	false	1.7	3	strike	strike
+OBS	off	false	righteous	command	false	0.5	3	strike	strike
+OBS	off	false	righteous	command	false	1.7	3	strike	strike
+OBS	on	false	command	righteous	true	0.5	3	strike	strike
+OBS	on	false	command	righteous	true	1.7	3	strike	strike
+OBS	off	false	command	righteous	true	0.5	3	judge	judge
+OBS	off	false	command	righteous	true	1.7	3	judge	judge
+OBS	on	false	command	righteous	false	0.5	3	strike	strike
+OBS	on	false	command	righteous	false	1.7	3	strike	strike
+OBS	off	false	command	righteous	false	0.5	3	strike	strike
+OBS	off	false	command	righteous	false	1.7	3	strike	strike
+Passed with 16 simulated characters
+
+Checks 32 differences 0 Passed with 16 simulated characters
+CD	1	FR	strike	judge	Tempo	strike	judge	slots	4	101
+CD	0	FR	judge	strike	Tempo	judge	strike	slots	4	nil
+Passed with 2 simulated characters
+
+ROLE	ret	1	judge	judge
+ROLE	ret	2	judge	judge
+ROLE	ret	3	wrath	wrath
+ROLE	ret	4	exorcism	exorcism
+ROLE	ret	5	exorcism	exorcism
+ROLE	tank	1	holyShield	holyShield
+ROLE	tank	2	judge	judge
+ROLE	tank	3	strike	strike
+ROLE	tank	4	consecrate	consecrate
+ROLE	tank	5	exorcism	exorcism
+ROLE	shock	1	judge	judge
+ROLE	shock	2	judge	judge
+ROLE	shock	3	consecrate	consecrate
+ROLE	shock	4	consecrate	consecrate
+ROLE	shock	5	exorcism	exorcism
+Passed with 3 simulated characters
+All package checks passed.

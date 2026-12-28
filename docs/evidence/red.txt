@@ -1,0 +1,5 @@
+lua5.1: tests/paladin/maintenance162.lua:58: score 26573 tests/paladin/maintenance162.lua:11: Matched cues 0/0 · Follow-up coverage 0/0 · Next cue agreement 0/0 / score 1311606 tests/paladin/maintenance162.lua:11: Matched cues 0/0 · Follow-up coverage 0/0 · Next cue agreement 0/0 / different eligible tests/paladin/maintenance162.lua:11: Matched cues 0/0 · Follow-up coverage 0/0 · Next cue agreement 0/0 / seal 3.6 tests/paladin/maintenance162.lua:53: nil
+stack traceback:
+	[C]: in function 'assert'
+	tests/paladin/maintenance162.lua:58: in main chunk
+	[C]: ?

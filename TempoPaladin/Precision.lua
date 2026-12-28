@@ -29,7 +29,7 @@ end
 function ns.Disruption(kind)
     if not ns.Readable(kind) or (kind~="MISS" and kind~="PARRY" and kind~="IMMUNE" and kind~="DODGE") then return end
     ns.ClearSwing()
-    ns.EchoMiss()
+    ns.EchoMiss(kind)
     disruption=GetTime()+min(.65,.25+ns.db.response/1000)
     return true
 end
@@ -127,7 +127,7 @@ local function advance(s,sim,slot,gcd,when)
     if soonest>max(slot,gcd)+1.5 or soonest>s.now+6 then return end
     local delay=soonest-s.now
     local horizon=delay+s.cfg.response/1000
-    if horizon+s.cfg.refresh>=sim.sealLife or s.ttk and horizon>=s.ttk then return end
+    if horizon+s.cfg.refresh>=sim.sealLife-1e-6 or s.ttk and horizon>=s.ttk then return end
     sim.now,sim.left=soonest,sim.sealLife-delay
     if s.ttk then sim.ttk=s.ttk-delay end
     if s.markLeft then sim.markLeft=s.markLeft-delay end
@@ -164,7 +164,8 @@ local function advanced(s,key,why)
         if key~="judge" then gcd=at+1.5 end
         if key=="holyShield" then sim.holyShieldUp=true end
         -- Judgement does not start or clear an existing global cooldown.
-        at=advance(s,sim,key=="judge" and at+.1 or gcd,gcd,when)
+        -- The reaction gap is shared. Only on-GCD actions wait for gcd.
+        at=advance(s,sim,at+.1,gcd,when)
         if not at then break end
         key=ns.Choose(sim)
         if not lengths[key] or not sim.ready[key] or sim.mana-s.cost[key]<s.floor then break end

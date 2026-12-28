@@ -1,8 +1,18 @@
-TempoPaladin-16.2.0-rc.1-WoW-Forever.zip 47 files cbbcd9c29dfb332f0ee08f88ce80fc1deae44e16b3a736d01149c95da2bfdeac
-WoW validator PASS Checked 1 TOC(s), 41 reference(s), 8 TGA texture(s).
+TempoPaladin-17.0.0-WoW-Forever.zip 51 files df91f27989767d5edfb6967b37dfc5966a7166c7126836c7a139d31668dd97ac
+WoW validator PASS Checked 1 TOC(s), 45 reference(s), 8 TGA texture(s).
 Static checks only; does not replace in-game client validation.
-Compile 36 Lua files PASS
-Compile 33 test and renderer Lua files PASS
+Compile 40 Lua files PASS
+Compile 41 test and renderer Lua files PASS
+Compile replay tool PASS
+Anonymous fixture PASS 1	consecrate	GROUND	consecrate	GROUND	base	OK
+2	judge	JUDGE	judge	JUDGE	base	OK
+3	consecrate	GROUND	consecrate	GROUND	base	OK
+4	judge	JUDGE	judge	JUDGE	base	OK
+5	consecrate	GROUND	consecrate	GROUND	base	OK
+6	judge	JUDGE	judge	JUDGE	base	OK
+7	consecrate	GROUND	consecrate	GROUND	base	OK
+8	judge	JUDGE	judge	JUDGE	base	OK
+8 decision(s) replayed
 adaptive PASS Passed with 5 simulated characters
 automatic PASS Passed with 7 simulated characters
 cadence PASS Passed with 2 simulated characters
@@ -11,7 +21,11 @@ combat162queue PASS Passed with 2 simulated characters
 combat162roles PASS Passed with 6 simulated characters
 companion PASS Passed with 4 simulated characters
 controls PASS Passed with 4 simulated characters
+decisions17 PASS 68 anonymous decisions replayed across 60 pulls
+Passed with 6 simulated characters
+echo17 PASS Passed with 33 simulated characters
 events PASS Passed with 2 simulated characters
+export17 PASS Passed with 2 simulated characters
 field PASS Passed with 1 simulated characters
 group162 PASS Passed with 7 simulated characters
 hud162 PASS Passed with 4 simulated characters
@@ -21,6 +35,7 @@ insights2 PASS Passed with 1 simulated characters
 leveling PASS Passed with 3 simulated characters
 levels162 PASS 1800 role decisions with 2672 follow-up slots
 Passed with 3 simulated characters
+maintenance162 PASS Passed with 10 simulated characters
 meter PASS Passed with 1 simulated characters
 momentum PASS Passed with 1 simulated characters
 party PASS Passed with 1 simulated characters
@@ -31,18 +46,20 @@ sustain   383 changed decisions out of 2880
 aoe   622 changed decisions out of 2880
 Compared 11520 paired decisions, 1587 changes
 Checked 2880 automatic leveling decisions across levels 1-60
-Distinct decision tables   1.0 1000   16.2 2
-1,000 steady updates   IsSpellUsable calls   1.0 4000   16.2 2000
+Distinct decision tables   1.0 1000   17.0 2
+1,000 steady updates   IsSpellUsable calls   1.0 4000   17.0 2000
 Passed with 17 simulated characters
 Passed with 21 simulated characters
 release162 PASS Passed with 2 simulated characters
 reports PASS Passed with 1 simulated characters
+review17 PASS Passed with 11 simulated characters
 roles PASS Passed with 4 simulated characters
 safety PASS Passed with 2 simulated characters
 strategy162 PASS Passed with 2 simulated characters
 studio PASS Passed with 1 simulated characters
+study17 PASS Passed with 22 simulated characters
 workshop PASS Passed with 6 simulated characters
-29 suites
+35 suites
 Reference replay PASS ret levels 20 51 equal? True
 prot levels 21 51 equal? True
 ret end 19 51 equal? True

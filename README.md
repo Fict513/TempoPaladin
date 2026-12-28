@@ -2,19 +2,29 @@
 
 <img src="pictures/icon.png" alt="TempoPaladin gold hammer" width="82">
 
-# TempoPaladin 16.2.0-rc.1
+# TempoPaladin 17.0.0
 
-**Combat and leveling guidance for Paladins in WoW Forever · Prerelease**
+**Combat and leveling guidance for Paladins in WoW Forever**
 
-[**⬇ Download 16.2.0-rc.1**](https://github.com/Fict513/TempoPaladin/releases/download/v16.2.0-rc.1/TempoPaladin-16.2.0-rc.1-WoW-Forever.zip)  ·  [Latest stable release](https://github.com/Fict513/TempoPaladin/releases/latest)  ·  [Illustrated guide](GUIDE.md)  ·  [Release notes](https://github.com/Fict513/TempoPaladin/releases/tag/v16.2.0-rc.1)
+[**⬇ Download 17.0.0**](https://github.com/Fict513/TempoPaladin/releases/download/v17.0.0/TempoPaladin-17.0.0-WoW-Forever.zip)  ·  [Illustrated guide](GUIDE.md)  ·  [Release notes](https://github.com/Fict513/TempoPaladin/releases/tag/v17.0.0)
 
 </div>
 
 TempoPaladin shows one main spell icon to help you decide **what to press next**. Auto leveling adjusts the advice as enemies join a fight, your mana drops or your gear changes. You choose your target, move and cast every spell yourself.
 
-**Testing this release?** The Echo swap now holds Judgement until release or timeout. The Advanced cockpit can forecast up to four follow-ups. Live testing is still needed, especially for native aura displays, group assignments and secure clicks. Back up the addon and saved variables before trying it.
+## New in 17.0 · Fight review
 
-## New in 16.2
+Open **Replay → Fight review** or type `/tpal review` after combat. The timeline shows your prompt, its first forecast, what you cast and a condition that changed the advice. Here, Consecration would have left 50 mana against a reserve of 90.
+
+<img src="pictures/timeline.png" alt="Simulated timeline showing why Consecration would leave 40 less mana than the healing reserve" width="720">
+
+- [Review an Echo swap](GUIDE.md#inspect-a-twist) with `/tpal echoes`. Check the new seal, swing, old stack and return separately.
+- [Compare Fast and Mana saving](GUIDE.md#compare-fast-and-mana-saving) with `/tpal study` after comparable leveling pulls.
+- [Copy an anonymous decision sample](GUIDE.md#capture-a-reproducible-decision) for offline replay. Capture starts off. Nothing is shared automatically.
+
+Advanced forecasts now account for Judgement becoming ready between global actions. Holy Shock and single-target Consecration now count toward eligible cue scores.
+
+## Combat settings
 
 Open **`/tpal tuning`** between pulls. Choose **Echo & seals** for Fast or Mana saving twists, **Rotation** for separate role thresholds, or **HUD layout** to move and scale the swing, proc and reminder displays.
 
@@ -29,9 +39,9 @@ Open **`/tpal tuning`** between pulls. Choose **Echo & seals** for Fast or Mana 
 
 ## 📦 Install in three steps
 
-1. **Close WoW** and [back up your existing addon and character saves](docs/INSTALL.md). Download [the installable RC1 ZIP](https://github.com/Fict513/TempoPaladin/releases/download/v16.2.0-rc.1/TempoPaladin-16.2.0-rc.1-WoW-Forever.zip). The source archives are for development.
+1. **Close WoW** and [back up your existing addon and character saves](docs/INSTALL.md). Download [the installable ZIP](https://github.com/Fict513/TempoPaladin/releases/download/v17.0.0/TempoPaladin-17.0.0-WoW-Forever.zip). The source archives are for development.
 2. **Extract the ZIP** and copy the **TempoPaladin** folder into `World of Warcraft\_forever_\Interface\AddOns\`. If updating, move your previous TempoPaladin folder outside AddOns first. Keep your **WTF** folder for your settings.
-3. **Start WoW Forever.** At character selection, click **AddOns**, enable **TempoPaladin** and log in on your Paladin. Type `/tpal check` in chat. Look for **TempoPaladin 16.2.0-rc.1 loaded**.
+3. **Start WoW Forever.** At character selection, click **AddOns**, enable **TempoPaladin** and log in on your Paladin. Type `/tpal check` in chat. Look for **TempoPaladin 17.0.0 loaded**.
 
 > **Already using 16.1.0?** Your Auto setting carries over. New characters start with Auto enabled. When upgrading from an older version or loading a profile saved before 16.1, use `/tpal auto on` to enable it for that Paladin.
 
@@ -144,6 +154,9 @@ The normal leveling guide works immediately. **Personalized advice starts off.**
 | Find my next trainer upgrade | `/tpal training` |
 | Get a quieter display | `/tpal cockpit minimal` |
 | See my XP per hour | `/tpal pace` after at least one minute |
+| Review the latest pull | `/tpal review` |
+| Inspect an Echo attempt | `/tpal echoes` |
+| Compare twisting modes | `/tpal study` |
 | See an earlier fight | `/tpal panel replay`, then **Older** |
 | Compare weapons or rotations | `/tpal workshop help` |
 | Make the icon visible again | `/tpal on`, then `/tpal center` and `/tpal lock` |
@@ -163,9 +176,9 @@ Open **Cockpit** for the layout and warning switches. In **Advanced**, smaller i
 
 ## 🔧 Help and compatibility
 
-**WoW Forever · Interface 16001**. The installable ZIP passed static checks and 29 offline Lua test suites, including 2,880 Auto leveling decisions across levels 1–60. Live gameplay and leveling speed remain unverified. A missing or restricted reading can leave the icon blank.
+**WoW Forever · Interface 16001**. The installable ZIP passed static checks and 35 offline Lua test suites, including 2,880 Auto leveling decisions across levels 1–60. Live gameplay and leveling speed remain unverified. A missing or restricted reading can leave the icon blank.
 
-[Full guide and commands](GUIDE.md) · [Report a problem](https://github.com/Fict513/TempoPaladin/issues/new) · [Revision 2](https://github.com/Fict513/TempoPaladin/releases/tag/v16.1.0-r2) · [Offline handbook](https://github.com/Fict513/TempoPaladin/releases/download/v16.2.0-rc.1/TempoPaladin-16.2.0-rc.1-Guide.html) · [Source and tests](https://github.com/Fict513/TempoPaladin/releases/download/v16.2.0-rc.1/TempoPaladin-16.2.0-rc.1-Source.zip)
+[Full guide and commands](GUIDE.md) · [Report a problem](https://github.com/Fict513/TempoPaladin/issues/new) · [Revision 2](https://github.com/Fict513/TempoPaladin/releases/tag/v16.1.0-r2) · [Offline handbook](https://github.com/Fict513/TempoPaladin/releases/download/v17.0.0/TempoPaladin-17.0.0-Guide.html) · [Source and tests](https://github.com/Fict513/TempoPaladin/releases/download/v17.0.0/TempoPaladin-17.0.0-Source.zip)
 
 When reporting a problem, include the version shown by `/tpal check`, what happened and any Lua error. Remove character and account details first.
 

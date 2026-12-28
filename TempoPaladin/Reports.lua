@@ -3,7 +3,10 @@ local L=ns.L
 local fight
 local history={}
 local score={casts=0,matched=0,provided=0,checked=0,agree=0}
-local attack={JUDGE=true,STRIKE=true,EXORCISE=true,FINISH=true,MARK=true,EXTEND=true,AREA=true}
+-- Compare keys at both ends. Passive seal icons and rescue cues are
+-- deliberately outside this offensive rotation measure.
+local eligible={judge=true,strike=true,crusaderStrike=true,exorcism=true,wrath=true,
+    consecrate=true,cleave=true,holyShock=true,holyWrath=true,holyShield=true,swift=true}
 ns.history=history
 local function pct(n,d)
     if not n or not d or d<=0 then return "—" end
@@ -17,8 +20,9 @@ function ns.StartFight()
     fight={start=now,mode=ns.db.mode,strategy=ns.db.strategy,last=now,observed=0,sealed=0,eligible=0,
         early=0,missed=0,kills=0,spent=0,healCost=0,healBase=0,
         judges=0,strikes=0,heals=0,rows={}}
+    ns.ReviewStart(fight)
 end
-function ns.CancelFight() fight=nil end
+function ns.CancelFight() ns.ReviewStop() fight=nil end
 function ns.RecordKill(attacker,target)
     if not fight or not ns.Readable(attacker) or type(attacker)~="string" or attacker=="" then return end
     if not C_Secrets or ns.GetPublic(C_Secrets.ShouldUnitIdentityBeSecret,"player")~=false then return end
@@ -30,9 +34,10 @@ function ns.RecordKill(attacker,target)
 end
 function ns.Success(key,id,amount)
     if not fight then return end
+    if eligible[key] and id and fight.lastSuccess==id and GetTime()-fight.lastAt<.1 then return end
     fight.forecast=nil
-    if fight.cue and (key=="judge" or key=="strike" or key=="exorcism" or key=="wrath" or
-        key=="consecrate" or key=="cleave") then
+    if eligible[key] and id then fight.lastSuccess,fight.lastAt=id,GetTime() end
+    if fight.cue and eligible[key] and id then
         score.casts=score.casts+1
         if id==fight.cue then
             score.matched=score.matched+1
@@ -41,8 +46,8 @@ function ns.Success(key,id,amount)
                 fight.forecast={key=fight.follow,after=GetTime()+.35,untilTime=GetTime()+3}
             end
         end
-        fight.cue,fight.follow=nil,nil
     end
+    fight.cue,fight.follow=nil,nil
     if amount then fight.spent=fight.spent+amount else fight.partial=true end
     if key=="judge" then
         fight.judges=fight.judges+1
@@ -69,7 +74,7 @@ function ns.EndTarget()
 end
 
 function ns.ScoreText()
-    return L.cueScore:format(score.matched,score.casts,score.provided,score.matched,score.agree,score.checked)
+    return L.cueScore:format(score.matched,score.casts,score.provided,score.matched,score.agree,score.checked).." · Different "..(score.casts-score.matched)
 end
 
 local function closeInterval(now)
@@ -102,7 +107,7 @@ function ns.Observe(s,key,reason,now)
     if s.mana then fight.low=math.min(fight.low or 1,s.mana/s.maximum) end
     local id,texture,spell=ns.Resolve(s,key)
     fight.cue,fight.follow=nil,nil
-    if id and attack[reason] and s.valid then fight.cue,fight.follow=id,s.nextKey end
+    if id and eligible[key] and s.valid and s.ready[key] then fight.cue,fight.follow=id,s.nextKey end
     local forecast=fight.forecast
     if forecast then
         if not s.valid or now>forecast.untilTime or s.cast or s.danger then fight.forecast=nil
@@ -115,13 +120,18 @@ function ns.Observe(s,key,reason,now)
     if id and texture and (id~=fight.prev or reason~=fight.reason or s.echoPhase~=fight.phase or s.cfg.mode~=fight.prevMode
         or s.cfg.strategy~=fight.prevStrategy or s.cfg.automatic~=fight.prevAuto) then
         local rows=fight.rows
-        if #rows==8 then table.remove(rows,1) end
-        rows[#rows+1]={time=now-fight.start,reason=reason,spell=spell,targetHP=s.targetHP,health=s.health,
-            echoPhase=s.echoPhase,echoCount=s.echoStacks and s.echoStacks[s.active],
-            forecast1=ns.book.icons[s.nextKey],forecast2=ns.book.icons[s.laterKey],
-            forecast3=ns.book.icons[s.thirdKey],forecast4=ns.book.icons[s.fourthKey],
-            texture=texture,floor=s.floor,commandStacks=s.commandStacks,righteousStacks=s.righteousStacks,mana=s.mana,maximum=s.maximum,left=s.left,span=s.span,
-            mode=s.cfg.mode,strategy=s.cfg.strategy,automatic=s.cfg.automatic}
+        -- These rows never escape until the fight is complete. Reuse the
+        -- oldest entry and overwrite every optional value on each pass.
+        local row=#rows==8 and table.remove(rows,1) or {}
+        rows[#rows+1]=row
+        row.time,row.reason,row.spell=now-fight.start,reason,spell
+        row.targetHP,row.health=s.targetHP,s.health
+        row.echoPhase,row.echoCount=s.echoPhase,s.echoStacks and s.echoStacks[s.active]
+        row.forecast1,row.forecast2=ns.book.icons[s.nextKey],ns.book.icons[s.laterKey]
+        row.forecast3,row.forecast4=ns.book.icons[s.thirdKey],ns.book.icons[s.fourthKey]
+        row.texture,row.floor,row.commandStacks,row.righteousStacks=texture,s.floor,s.commandStacks,s.righteousStacks
+        row.mana,row.maximum,row.left,row.span=s.mana,s.maximum,s.left,s.span
+        row.mode,row.strategy,row.automatic=s.cfg.mode,s.cfg.strategy,s.cfg.automatic
     end
     fight.prev,fight.reason,fight.prevMode,fight.phase=id,reason,s.cfg.mode,s.echoPhase
     fight.prevStrategy,fight.prevAuto=s.cfg.strategy,s.cfg.automatic
@@ -172,6 +182,7 @@ function ns.FinishFight()
     closeInterval(now)
     endOpportunity(now)
     local f=fight
+    ns.ReviewStop()
     fight=nil
     f.duration=now-f.start
     ns.FinishPull(f)
@@ -179,6 +190,7 @@ function ns.FinishFight()
     if f.duration<=0 then return end
     table.insert(history,1,f)
     history[101]=nil
+    ns.ReviewTrim(history)
     if ns.db.summary then ns.Say(ns.FightText(f)) end
     if ns.db.coach then
         local tip=ns.Personal()

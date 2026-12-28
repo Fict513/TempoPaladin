@@ -27,6 +27,11 @@ local function idle(fn)
     return name == nil
 end
 
+-- get() already rejects inaccessible return values. Table fields and
+-- raw event arguments still go through the independent number() guard.
+local function publicNumber(v)
+    if type(v)=="number" and v>-math.huge and v<math.huge then return v end
+end
 local function number(v)
     if readable(v) and type(v)=="number" and v>-math.huge and v<math.huge then return v end
     return nil
@@ -51,7 +56,7 @@ ns.Number=number
 local function knownRank(ids)
     for i = #ids, 1, -1 do
         local base = ids[i]
-        local id = number(get(C_Spell.GetOverrideSpell, base, 0, true))
+        local id = publicNumber(get(C_Spell.GetOverrideSpell, base, 0, true))
         if id and id > 0 and id ~= base and get(C_SpellBook.IsSpellKnown, id)==true then
             return id, base
         end
@@ -110,7 +115,7 @@ function ns.RefreshBook()
             book.labels[key] = get(C_Spell.GetSpellName, id)
             -- GetSpellTexture returns the effective file ID before the original.
             -- A missing/invalid ID hides the suggestion until spell data loads.
-            local fileID = number(get(C_Spell.GetSpellTexture, id))
+            local fileID = publicNumber(get(C_Spell.GetSpellTexture, id))
             if fileID and fileID>0 then book.icons[key] = fileID end
             if (not book.icons[key] or not book.labels[key]) and C_Spell.RequestLoadSpellData then
                 local request = requests[id] or previous[id] or { attempts = 0 }
@@ -134,7 +139,7 @@ function ns.RefreshBook()
         for rank,id in ipairs(ranks[key]) do
             if get(C_SpellBook.IsSpellKnown,id)==true then
                 book.keys[id],book.minHeal[id]=key,amounts[rank]
-                local icon=number(get(C_Spell.GetSpellTexture,id))
+                local icon=publicNumber(get(C_Spell.GetSpellTexture,id))
                 if icon and icon>0 and get(C_Spell.GetOverrideSpell,id,0,true)==id then
                     list[#list+1]={id=id,rank=rank,base=amounts[rank],icon=icon}
                 end
@@ -174,9 +179,9 @@ end
 
 local function healthFraction(unit)
     if not C_Secrets or get(C_Secrets.ShouldUnitHealthMaxBeSecret,unit)~=false then return end
-    local current=number(get(UnitHealth,unit,false))
+    local current=publicNumber(get(UnitHealth,unit,false))
     if not current or not (current>0 and current<math.huge) then return end
-    local maximum=number(get(UnitHealthMax,unit))
+    local maximum=publicNumber(get(UnitHealthMax,unit))
     if maximum and maximum>=current and maximum<math.huge then return current/maximum,maximum-current,maximum end
 end
 
@@ -184,7 +189,7 @@ end
 -- Forever may return a secret even for an otherwise public target.
 local function targetPercent()
     if not C_Secrets or get(C_Secrets.ShouldUnitHealthMaxBeSecret,"target")~=false then return end
-    local fraction=number(get(UnitHealthPercent,"target",false))
+    local fraction=publicNumber(get(UnitHealthPercent,"target",false))
     if fraction and fraction>0 and fraction<=1 then return fraction end
 end
 local function exorcismTarget()
@@ -286,8 +291,11 @@ local function any(a,b,c)
     if a or b or c then return true end
     if a==false and b==false and c==false then return false end
 end
+local stackIDs={}
 local function stacks(id)
-    local found,expiry,count=aura({id})
+    local ids=stackIDs[id]
+    if not ids then ids={id} stackIDs[id]=ids end
+    local found,expiry,count=aura(ids)
     if found==false then return 0 end
     if count and count>=0 and count<=3 then return count,expiry end
 end
@@ -446,8 +454,8 @@ end
 local function checkMana(s)
     if not C_Secrets or get(C_Secrets.ShouldUnitPowerBeSecret,"player",mana)~=false or
        get(C_Secrets.ShouldUnitPowerMaxBeSecret,"player",mana)~=false then return end
-    local value=number(get(UnitPower,"player",mana))
-    local max=number(get(UnitPowerMax,"player",mana))
+    local value=publicNumber(get(UnitPower,"player",mana))
+    local max=publicNumber(get(UnitPowerMax,"player",mana))
     if value and max and max>0 and max<math.huge and value>=0 and value<=max then
         s.mana,s.maximum=value,max
     end
@@ -590,7 +598,7 @@ function ns.Snapshot(judged,hold,buffer)
     end
     readBuffs(s,now)
     s.health,s.missing=healthFraction("player")
-    local speed=number(get(GetUnitSpeed,"player"))
+    local speed=publicNumber(get(GetUnitSpeed,"player"))
     if speed then s.moving=speed>0 end
     if s.valid then
         s.targetHP,s.targetMissing,s.enemyMax=healthFraction("target")
@@ -598,7 +606,7 @@ function ns.Snapshot(judged,hold,buffer)
         local class=get(UnitClassification,"target")
         s.worldBoss=class=="worldboss"
         s.elite=class=="elite" or class=="rareelite" or s.worldBoss
-        s.speed=number(get(UnitAttackSpeed,"player"))
+        s.speed=publicNumber(get(UnitAttackSpeed,"player"))
         if C_SwingTimer and Enum.PlayerSwingType then
             s.melee=get(C_SwingTimer.IsTargetWithinSwingRange,Enum.PlayerSwingType.MainHand)
         end

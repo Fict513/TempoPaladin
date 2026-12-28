@@ -11,15 +11,19 @@ ns.echoIDs={command=1311703,righteous=1311704,justiceSeal=1311705,lightSeal=1328
 local twist,building,avoidAt
 function ns.ResetAutomatic(reason)
     lowHP,lowMana,recoverySeal,since,confirmed=nil,nil,nil,nil,nil
-    if reason~="settings" or not InCombatLockdown() then twist,building,avoidAt=nil,nil,nil end
+    if reason~="settings" or not InCombatLockdown() then
+        if twist and not twist.returning then ns.ReviewReset("reset") end
+        twist,building,avoidAt=nil,nil,nil
+    end
 end
 
 -- PLAYER_SWING is a clock, not proof of a hit. Require both an eligible
 -- main-hand swing and consumption of the old public stack. A short swing,
 -- avoidance, or an event simultaneous with the seal cast cannot confirm it.
-function ns.EchoMiss()
+function ns.EchoMiss(kind)
     avoidAt=GetTime()
     if twist and not twist.returning then
+        ns.ReviewAvoid(kind)
         twist.swung=false
         twist.deadline=math.min(twist.limit,avoidAt+twist.speed+twist.grace)
     end
@@ -31,9 +35,11 @@ function ns.EchoSwing(duration)
     if now-twist.at<.25 or avoidAt and now-avoidAt<=.3 then return end
     if duration<.6*twist.speed then return ns.EchoMiss() end
     twist.swung=now
+    ns.ReviewSwing()
 end
 function ns.EchoSnapshot(s)
     if not s.cfg.echo or s.cfg.seal=="manual" or not s.valid or not s.combat or not s.echoKnown or s.role=="tank" then
+        if twist and not twist.returning then ns.ReviewReset("reset") end
         twist,building=nil,nil
         return
     end
@@ -43,10 +49,11 @@ function ns.EchoSnapshot(s)
     local t=twist
     if not t then return end
     if s.active==t.to then t.seen=true
-    elseif s.active~=nil and (t.seen or s.now-t.at>1) then twist=nil return end
+    elseif s.active~=nil and (t.seen or s.now-t.at>1) then ns.ReviewReset("reset") twist=nil return end
     local count=s.echoStacks and s.echoStacks[t.from]
     local released=t.seen and t.swung and s.now-t.swung<=1.6 and count==0
         and (not t.stackEnd or s.now<t.stackEnd)
+    if not t.returning and ns.ReviewStacks(s,t,count,released)=="release" then ns.TwistReleased(s,t.from,t.to) end
     if not t.returning and (released or s.now>=t.deadline) then
         if s.cfg.twistMode=="mana" then
             -- Stay on the second seal until its own threshold is reached.
@@ -76,6 +83,7 @@ end
 function ns.AutoSealCast(key)
     if key then ns.NoteCast(key) end
     if key and (key=="command" or key=="righteous" or key=="crusader" or key:match("Seal$")) then
+        if twist and not twist.returning then ns.ReviewReset("reset") end
         twist,building=nil,nil
         local s=ns.last
         if ns.db.echo and s and s.combat and s.valid and not s.hold and ns.echoIDs[s.active]
@@ -87,6 +95,7 @@ function ns.AutoSealCast(key)
             local grace=1+math.min(250,ns.NetworkMS(now) or 0)/1000
             twist={from=s.active,to=key,at=now,speed=speed,grace=grace,deadline=now+speed+grace,limit=now+2*speed+grace,
                 stackEnd=s.echoExpires and s.echoExpires[s.active]}
+            ns.ReviewSwap(s.active,key,s.cfg.twistMode,twist.deadline)
         end
     end
     if not ns.db.automatic then return end

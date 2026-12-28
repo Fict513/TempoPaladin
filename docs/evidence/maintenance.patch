@@ -1,0 +1,150 @@
+--- a/TempoPaladin/Precision.lua
++++ b/TempoPaladin/Precision.lua
+@@ -127,7 +127,7 @@
+     if soonest>max(slot,gcd)+1.5 or soonest>s.now+6 then return end
+     local delay=soonest-s.now
+     local horizon=delay+s.cfg.response/1000
+-    if horizon+s.cfg.refresh>=sim.sealLife or s.ttk and horizon>=s.ttk then return end
++    if horizon+s.cfg.refresh>=sim.sealLife-1e-6 or s.ttk and horizon>=s.ttk then return end
+     sim.now,sim.left=soonest,sim.sealLife-delay
+     if s.ttk then sim.ttk=s.ttk-delay end
+     if s.markLeft then sim.markLeft=s.markLeft-delay end
+@@ -164,7 +164,8 @@
+         if key~="judge" then gcd=at+1.5 end
+         if key=="holyShield" then sim.holyShieldUp=true end
+         -- Judgement does not start or clear an existing global cooldown.
+-        at=advance(s,sim,key=="judge" and at+.1 or gcd,gcd,when)
++        -- The reaction gap is shared. Only on-GCD actions wait for gcd.
++        at=advance(s,sim,at+.1,gcd,when)
+         if not at then break end
+         key=ns.Choose(sim)
+         if not lengths[key] or not sim.ready[key] or sim.mana-s.cost[key]<s.floor then break end
+--- a/TempoPaladin/Reports.lua
++++ b/TempoPaladin/Reports.lua
+@@ -3,7 +3,10 @@
+ local fight
+ local history={}
+ local score={casts=0,matched=0,provided=0,checked=0,agree=0}
+-local attack={JUDGE=true,STRIKE=true,EXORCISE=true,FINISH=true,MARK=true,EXTEND=true,AREA=true}
++-- Compare keys at both ends. Passive seal icons and rescue cues are
++-- deliberately outside this offensive rotation measure.
++local eligible={judge=true,strike=true,crusaderStrike=true,exorcism=true,wrath=true,
++    consecrate=true,cleave=true,holyShock=true,holyWrath=true,holyShield=true,swift=true}
+ ns.history=history
+ local function pct(n,d)
+     if not n or not d or d<=0 then return "—" end
+@@ -30,9 +33,10 @@
+ end
+ function ns.Success(key,id,amount)
+     if not fight then return end
++    if eligible[key] and id and fight.lastSuccess==id and GetTime()-fight.lastAt<.1 then return end
+     fight.forecast=nil
+-    if fight.cue and (key=="judge" or key=="strike" or key=="exorcism" or key=="wrath" or
+-        key=="consecrate" or key=="cleave") then
++    if eligible[key] and id then fight.lastSuccess,fight.lastAt=id,GetTime() end
++    if fight.cue and eligible[key] and id then
+         score.casts=score.casts+1
+         if id==fight.cue then
+             score.matched=score.matched+1
+@@ -41,8 +45,8 @@
+                 fight.forecast={key=fight.follow,after=GetTime()+.35,untilTime=GetTime()+3}
+             end
+         end
+-        fight.cue,fight.follow=nil,nil
+-    end
++    end
++    fight.cue,fight.follow=nil,nil
+     if amount then fight.spent=fight.spent+amount else fight.partial=true end
+     if key=="judge" then
+         fight.judges=fight.judges+1
+@@ -69,7 +73,7 @@
+ end
+ 
+ function ns.ScoreText()
+-    return L.cueScore:format(score.matched,score.casts,score.provided,score.matched,score.agree,score.checked)
++    return L.cueScore:format(score.matched,score.casts,score.provided,score.matched,score.agree,score.checked).." · Different "..(score.casts-score.matched)
+ end
+ 
+ local function closeInterval(now)
+@@ -102,7 +106,7 @@
+     if s.mana then fight.low=math.min(fight.low or 1,s.mana/s.maximum) end
+     local id,texture,spell=ns.Resolve(s,key)
+     fight.cue,fight.follow=nil,nil
+-    if id and attack[reason] and s.valid then fight.cue,fight.follow=id,s.nextKey end
++    if id and eligible[key] and s.valid and s.ready[key] then fight.cue,fight.follow=id,s.nextKey end
+     local forecast=fight.forecast
+     if forecast then
+         if not s.valid or now>forecast.untilTime or s.cast or s.danger then fight.forecast=nil
+--- /dev/null
++++ b/tests/paladin/maintenance162.lua
+@@ -0,0 +1,59 @@
++-- Must run unmodified on a 16.2 maintenance build and on 17.
++local new,done=dofile("tests/paladin/client.lua")
++local function example()
++    local c=new({20154,20271,679,26573,1311606},{role="shock",ground=true,cockpit="advanced"})
++    c.cost[20271],c.cost[26573],c.cost[679],c.cost[1311606]=6,8,4,5
++    c.seal(20154) c.login() c.combatOn()
++    return c
++end
++local function score(w,a,b)
++    local actual=w.ns.ScoreText()
++    assert(actual:find("Matched cues "..a.."/"..b,1,true),actual)
++end
++local function success(w,id) w.event("UNIT_SPELLCAST_SUCCEEDED","player","cast",id) end
++local errors={}
++local function test(name,run)
++    local ok,msg=pcall(run)
++    if not ok then errors[#errors+1]=name.." "..tostring(msg) end
++end
++for _,id in ipairs({20271,26573,1311606}) do
++    test("score "..id,function()
++        local w=example()
++        w.cooling[20271]=id~=20271
++        if id==1311606 then w.cooling[679]=true w.cooling[26573]=true end
++        w.refresh() w.expect(id)
++        success(w,id) score(w,1,1)
++        success(w,id) score(w,1,1)
++    end)
++end
++test("different eligible",function()
++    local c=example()
++    success(c,1311606) score(c,0,1)
++    assert(c.ns.ScoreText():find("Different 1",1,true))
++end)
++test("ineligible",function()
++    local c=example()
++    c.event("UNIT_SPELLCAST_INTERRUPTED","player","interrupt",20271) score(c,0,0)
++    success(c,c.secret) score(c,0,0)
++    c.cooling[20271],c.cooling[679],c.cooling[26573],c.cooling[1311606]=true,true,true,true
++    c.refresh() c.expect(20154,"SWING") success(c,679) score(c,0,0)
++end)
++for _,left in ipairs({3.2,3.3,3.6,3.9,10}) do
++    test("seal "..left,function()
++        local w=new({20154,20271,679,879},{role="ret",cockpit="advanced",response=300,refresh=2},function(c,e)
++            local old=e.C_Spell.GetSpellCooldown
++            e.C_Spell.GetSpellCooldown=function(id)
++                if id==20271 then return {isActive=true,isEnabled=true,startTime=c.time-9,duration=10,isOnGCD=false} end
++                return old(id)
++            end
++        end)
++        w.kind=6 w.cost[20271],w.cost[679],w.cost[879]=6,12,10
++        w.seal(20154,left) w.login() w.combatOn() w.expect(679,"STRIKE")
++        local s=w.ns.last
++        assert(s.nextKey==(left>3.3 and "judge" or nil),tostring(s.nextKey))
++        assert(s.laterKey==(left>3.8 and "exorcism" or nil),"global cooldown was shortened")
++        assert(not s.ready.judge)
++    end)
++end
++assert(#errors==0,table.concat(errors," / "))
++done()
+--- a/tests/paladin/studio.lua
++++ b/tests/paladin/studio.lua
+@@ -102,7 +102,7 @@
+ w.command("aoe") w.command("pack") w.seal(20154) w.aura()
+ n.loadout={shield=true,twoHand=false}
+ w.combatOn() w.expect(20925,"BLOCK")
+-assert(n.last.nextKey=="consecrate" and n.last.laterKey=="judge" and n.last.thirdKey=="strike" and n.last.fourthKey=="exorcism")
++assert(n.last.nextKey=="judge" and n.last.laterKey=="consecrate" and n.last.thirdKey=="strike" and n.last.fourthKey=="exorcism")
+ w.cost[679]=81 w.cost[20271]=10 w.refresh()
+ assert(not n.last.thirdKey and not n.last.fourthKey)
+ w.env.UIParent:SetSize(240,360) w.event("UI_SCALE_CHANGED")

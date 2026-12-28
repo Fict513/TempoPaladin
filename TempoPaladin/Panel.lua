@@ -167,6 +167,9 @@ function pages.insights(p)
 end
 function pages.replay(p)
     p.reviewing=true
+    if (ns.replayFight or 1)<=20 then
+        button(p,"reviewFight",533,378,157,"Fight review","review "..(ns.replayFight or 1))
+    else text(p,533,380,157,"No detailed review","muted",13) end
     local index=ns.replayFight or 1
     local fight=ns.history[index]
     local rows=fight and fight.rows
@@ -190,7 +193,7 @@ function pages.replay(p)
     local player=row.health and ("Health %.0f%%"):format(100*row.health) or "Health —"
     local mana=row.mana and ("Mana %.0f%%"):format(100*row.mana/row.maximum) or "Mana —"
     text(p,185,352,505,hp.."   ·   "..player.."   ·   "..mana,"muted",14,28)
-    text(p,185,383,505,"Select a step to see its icon on the locked HUD.","muted",13,23)
+    text(p,185,383,341,"Select a step to see its icon on the HUD.","muted",13,23)
     button(p,"stop",185,415,245,L.stopReplay,"replay off")
     button(p,"why",445,415,245,L.explain,"replay "..(ns.replayStep or #rows))
 end
@@ -287,6 +290,7 @@ local function create()
         stopMove(p)
         if p.reviewing and ns.replayStep and not InCombatLockdown() then ns.ReplayCommand("off") end
         p.reviewing=nil
+        ns.ClearExport(p)
         box:ClearFocus()
         p.pending=nil
     end)
@@ -299,6 +303,7 @@ function ns.RefreshPanel()
     if not p or not p:IsShown() then return end
     fit(p)
     ui.begin(p)
+    ns.ClearExport(p)
     text(p,68,12,182,"TempoPaladin","gold",25,40)
     text(p,258,21,380,L.subtitle,"muted")
     if p.version then text(p,510,21,137,p.version,"muted",13,24,"RIGHT") end
@@ -307,9 +312,9 @@ function ns.RefreshPanel()
     for i,title in ipairs(L.panelTabs) do
         local guide=ns.GuideTitle(p.page)
         local tool=guide or ns.StudioTitle(p.page)
-        local active=p.page==title:lower() or (guide and title=="Overview" or not guide and title=="Cadence" and tool~=nil)
+        local active=p.page==title:lower() or (p.page=="review" and title=="Replay") or (guide and title=="Overview" or not guide and title=="Cadence" and tool~=nil)
         p.tabs[title:lower()].update(active)
-        if active then text(p,184,77,350,tool or title,"white",22,36) end
+        if active then text(p,184,77,350,p.page=="review" and "Fight review" or tool or title,"white",22,36) end
     end
     ui.enabled(p,546,80,144)
     if p.page~="profiles" then p.nameBox:ClearFocus() p.nameBox:Hide() end

@@ -38,6 +38,7 @@ function ns.SampleXP()
     xp.current,xp.cap,xp.level=current,cap,level
     ns.RouteSample(xp,gain)
     ns.CadenceXP(gain,pull)
+    ns.TwistXP(gain,pull)
 end
 
 function ns.XPText()
@@ -50,6 +51,7 @@ end
 function ns.BreakPulls()
     pull,previous,chain=nil,nil,nil
     ns.CadenceBreak()
+    ns.TwistBreak()
 end
 
 function ns.PullTargetChanged()
@@ -60,7 +62,10 @@ function ns.StartPull(now)
     pull={start=now}
     ns.MeterStart()
 end
-function ns.PullCast(key) ns.CadenceCast(pull,key) end
+function ns.PullCast(key)
+    ns.CadenceCast(pull,key)
+    ns.TwistCast(pull,ns.last,key)
+end
 
 local function targetGUID()
     local secret=C_Secrets and C_Secrets.ShouldUnitIdentityBeSecret
@@ -98,7 +103,8 @@ end
 -- the current enemy. The previous fights only inform the next-pull budget.
 function ns.ObservePull(s)
     if not pull or not s.combat or pull.kill then return end
-    if not pull.guid then
+    local first=not pull.guid
+    if first then
         local guid,key,trial,family,level,playerLevel=firstSample(s)
         if not guid then ns.BreakPulls() return end
         pull.guid,pull.key,pull.trial=guid,key,trial
@@ -131,6 +137,8 @@ function ns.ObservePull(s)
         or UnitIsTapDenied and ns.GetPublic(UnitIsTapDenied,"target")~=false then pull.unsafe=true end
     pull.lastHP,pull.health=s.targetHP,s.health
     s.pull=pull
+    if first then ns.TwistStart(pull,s)
+    elseif pull.study and (s.hold or s.areaBlocked or pull.unsafe) then pull.study=nil end
     if s.ttk and s.targetHP>=.35 and s.targetHP<=.65 and not pull.prediction then
         pull.prediction=s.now-pull.start+s.ttk
     end
@@ -158,6 +166,7 @@ function ns.FinishPull(fight)
     fight.playerLevel,fight.enemyLevel=finished.playerLevel,finished.enemyLevel
     fight.prediction=finished.prediction
     ns.CadenceFinish(finished,fight,life)
+    ns.TwistFinish(finished,fight,life)
     ns.RouteKill(fight,finished.routeGap)
     totals.kills,totals.combat=totals.kills+1,totals.combat+life
     if finished.gap then
@@ -207,6 +216,7 @@ end
 
 function ns.ResetTrials()
     ns.BreakPulls()
+    ns.ClearTwistStudy()
     samples={}
 end
 

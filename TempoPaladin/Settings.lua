@@ -157,6 +157,7 @@ end
 
 function ns.Command(input)
     local cmd,arg=input:lower():match("^%s*(%S*)%s*(.-)%s*$")
+    if ns.ReviewCommand(cmd,arg) then return end
     if cmd=="item" or cmd=="consumable" then return ns.SupplyCommand(arg) end
     if cmd=="forget" then
         if InCombatLockdown() then return ns.Say(L.COMBAT) end
@@ -274,6 +275,7 @@ function ns.Command(input)
         if arg=="on" or arg=="off" then return ns.SetOption(cmd,arg=="on") end
     end
     for _,line in ipairs(L.help) do ns.Say(line) end
+    ns.Say("After combat   /tpal review [fight]  ·  echoes  ·  study  ·  capture on/off  ·  export [fight]")
 end
 
 BINDING_NAME_TEMPOPALADIN_BOSS=L.boss
@@ -302,6 +304,12 @@ function ns.InitSettings()
             end
         end
         db.tempoSchema=162
+    end
+    -- Diagnostic consent belongs to this character, outside profiles.
+    if db.tempoSchema<170 then
+        db.captureReview=false
+        db.tempoSchema=170
+    elseif type(db.captureReview)~="boolean" then db.captureReview=false
     end
     for _,k in ipairs({"learnedCD","learnedSeal"}) do
         local safe={}

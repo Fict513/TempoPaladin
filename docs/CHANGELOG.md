@@ -1,38 +1,37 @@
-# Changelog · 16.2.0-rc.1
+# Changelog · 17.0.0
 
-**Baseline** — 16.1.0 Revision 2. All changes are for WoW Forever. This candidate awaits live testing.
+Changes from [16.2.0-rc.1](https://github.com/Fict513/TempoPaladin/releases/tag/v16.2.0-rc.1) for the WoW Forever client. See the [validation report](VALIDATION.md) for the evidence and pending live checks.
 
-## Recommendations and timing
+## Rotation and scoring fixes
 
-- Closed the window that allowed Judgement immediately after switching to the other Echo seal. Both the primary recommendation and future queue respect the pending swap. A normal seal change still permits Judgement.
-- Replaced the Advanced ready-only preview with a six-second projection using the same role priorities. Up to four smaller icons fit beside the main spell. The model tracks a 1.5-second global cooldown, off-GCD Judgement, remaining and reusable cooldowns, projected spending, the current reserve, seal expiry, target lifetime and response margin.
-- Stored readable cooldown and seal durations per character. An observed cast can anchor an estimate when public timer fields are absent. Restricted fields and unconfirmed readiness cannot authorize recommendations. Added counts to `/tpal check` and a timing-only reset.
-- Revised role order, explicit tank Fury and shield preparation, off-tank suppression, optional Ret Holy Shock, Shockadin ground priority and a 2.95-second Ret two-hander threshold with Unsealed Wrath. Kept conservative automatic leveling defaults, emergency care and low-mana behavior.
-- Added independent Ret, tank and Shockadin mana thresholds for single-target Consecration. Nearby crowd control can block both the ground suggestion and an unsafe forecast. Relevant nameplate aura changes invalidate the reading.
-- Added permitted target health percentage and localized creature-type fallbacks for Hammer of Wrath and Exorcism. Movement checks respect readable instant-cast information.
+- Fixed the Advanced forecast losing a Judgement that becomes usable before the global cooldown expires. The forecast now tests each spell against its own clock. An off-GCD action leaves the next global action's deadline intact.
+- Preserved the strict seal-refresh margin with a small floating-point tolerance, the existing Echo guard, the six-second lookahead limit and budget checks. In a shield fixture the preview now begins with Judgement, then Consecration.
+- Changed rotation scoring to use one set of spell keys at recommendation and cast time. Included single-target Consecration and Holy Shock. Added a separate count for different eligible casts. Passive icons and unreadable, interrupted or duplicate success observations do not earn extra credit.
+- Included both changes and their regression tests as a [standalone patch](evidence/maintenance.patch) for the unmodified 16.2 source.
 
-## Echo and combat HUD
+## Post-fight review
 
-- Added Fast and Mana saving modes for Command, Righteousness, Wisdom, Light and Justice. Added Justice as an explicit seal choice. Hold, manual seal control and the tank exclusion still apply.
-- Added UNLEASH, HIT and RETURN cues. Tracks a qualifying main-hand swing and readable old-stack consumption. Early swings, avoidance, natural expiry, hidden stacks, timeouts and target changes have separate handling. Network samples feed a latency band and up to 250 ms of extra recovery time.
-- Added client-managed Echo and proc slots plus a readable fallback. Show Crusader, Destiny, Vengeance, Holy Shield and Redoubt together, with counts and remaining time where reported. A missing initializer disables the affected native row.
-- Added separate drag handles and 75–150% scales for swing, effects and reminders. Added defense, emergency and aggro warnings with optional sounds and independent settings. The defensive readiness indicator can operate when health is unavailable.
-- Extended exact-rank key hints to readable Bartender4, Dominos and ElvUI buttons. Direct action slot keys still take precedence. No bar edits are performed.
-- Integrated Tuning, five subpages and Supply check into the existing gilded interface and native settings. Reused all eight original textures unchanged.
+- Added a **Fight review** button to Replay, plus `/tpal review [fight]`. The panel highlights a recent change and lets you inspect nearby moments without replaying them on the combat HUD.
+- Kept each observed prompt, first forecast and successful player cast separate. Reasons cover emergency overrides, reserve pressure, movement, control effects, cooldowns, targets, Hold, Echo and unavailable observations. A different spell carries no assumption about player intent.
+- Added a spending calculation for the prior option. If a forecast would fail only after the current spell, the calculation includes both costs. Previously known prices are marked as earlier observations.
+- Added `/tpal echoes [fight]` with a requested pair, cast, new seal confirmation, eligible swing, old-stack clearance and return. An uncast request can be inspected. Release, avoidance, expiry, timeout, reset and unknown data remain distinct. A successful swap or later return is insufficient to prove a release.
+- Retained 24 changes and 12 attempts per fight for the latest 20 fights. The earlier eight-icon replay and 100-fight session history remain intact.
 
-## Groups and supplies
+## Matched leveling pulls
 
-- Added optional assignment reception and a throttled PallyPower request when the local addon is absent. Handles class, individual, mass, aura and clear messages. An active ForeverPower API supplies class assignments. A changed assignment refreshes affected buttons even when the player’s own role stays the same.
-- Normalized short and realm-qualified assignment names. The addon does not save roster identities or relay assignments.
-- Added group aura coverage checks, Molten Core and Onyxia Fire Resistance prompts, and restoration advice after Freedom, Protection or Sacrifice.
-- Extended blessing checks to raid slots and added assignment-aware options for Salvation, Light and Sanctuary. Added the multiple-effect dispel marker and optional click-only Purify or Cleanse and out-of-combat blessing grids. Binding, configuration and visibility changes for protected actions are deferred during lockdown.
-- Added a paginated effect and inventory view, per-character custom items, optional explicit aura IDs, missing and renewal states, scoped out-of-combat reminders and a 0–30 minute renewal setting.
+- Added `/tpal study` with Fast and Mana saving columns. It uses completed solo pulls that have an observed release and comparable conditions. It requires three complete cycles per mode for timing, spending and XP results.
+- Included kills, cycle counts, median fight time, recovery including travel, net health loss, estimated mana spent and cycle XP/h. Ambiguous rewards and unmatched conditions cannot support a rate.
+- Limited the comparison to 96 qualifying kills per session. A gear change, changed spellbook or cleared playbook invalidates relevant evidence. This comparison does not modify seal selection, Cadence or recommendations.
 
-## Leveling data, analysis and maintenance
+## Capture and settings
 
-- Kept Auto’s separate entry and recovery thresholds and its existing preference migration. Kept adaptive reserve, enemy checks, leveling guides, trainer and rank hints, survival, personal comparisons and the original profiles.
-- Separated Momentum and Cadence samples across different active twist modes, thresholds, enabled ground-spell plans and explicit role choices. Ongoing Echo sequences cannot become Cadence opener experiments.
-- Workshop and its trials take a timing snapshot and report modeled cooldown and seal seconds. Fight replay retains each recorded decision’s Echo phase, count and forecast textures.
-- Added schema 162, safe missing-key defaults and independent storage for learned timings and custom supplies. Profiles preserve explicit false values.
-- Reused queue and decision scratch space, limited repeated fallback scans, deferred most blessing-family scans during combat, coalesced events and skipped redundant UI work. The [benchmark](VALIDATION.md#performance) measures higher CPU cost than Revision 2.
-- Retained the ForeverRet MIT notice. Added nine regression suites, direct reference replay for three role builders, local panel rendering and archived benchmark measurements.
+- Added optional local capture with `/tpal capture on`, `/tpal capture off` and `/tpal export [fight]`. A user selects and copies plain text. There is no transmission or automatic file output.
+- Capped diagnostics at eight recent changed decisions per fight, up to four per second, across five completed fights. Disabling capture purges them. The offline reader rejects malformed data. No character identity or unrestricted text is in the format.
+- Migrated the per-character schema to 170. The only new persisted review setting is the capture preference. Existing settings, profiles and valid learning records remain. New characters still start with Classic.
+- The gilded artwork, original HUD, manual seal controls, Auto, Hold, Workshop, party tools, assignments and opt-in secure buttons remain available.
+
+## Performance and verification
+
+- Reused timeline slots and old icon rows, avoided a redundant solo roster pass on aura events and reused Echo lookup lists. Reduced duplicate validation of values already checked at the client boundary.
+- Added six suites to the 29 existing suites. The test harness now measures the prior two builds and 17 with capture off and on, including long sessions and raid aura bursts. The optional recorder adds work, especially during long runs.
+- Updated the offline renderer, illustrated guide, checksums and packaging checks. No new visual asset or sound dependency was added.

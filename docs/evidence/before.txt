@@ -1,0 +1,8 @@
+JUDGE	Matched cues 1/1 · Follow-up coverage 1/1 · Next cue agreement 0/0
+GROUND	Matched cues 0/0 · Follow-up coverage 0/0 · Next cue agreement 0/0
+SHOCK	Matched cues 0/0 · Follow-up coverage 0/0 · Next cue agreement 0/0
+Seal	3.2	preview	nil	after 1.01 s	JUDGE	margin after response and refresh (s)	-0.1
+Seal	3.3	preview	nil	after 1.01 s	JUDGE	margin after response and refresh (s)	0.0
+Seal	3.6	preview	nil	after 1.01 s	JUDGE	margin after response and refresh (s)	0.3
+Seal	3.9	preview	judge	after 1.01 s	JUDGE	margin after response and refresh (s)	0.6
+Passed with 7 simulated characters

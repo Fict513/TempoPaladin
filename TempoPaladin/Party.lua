@@ -88,6 +88,12 @@ local function drawGrid(s)
         if layout then ns.HideGroupButtons() end
         layout,dirty=mode,true
     end
+    -- A player aura event in solo combat cannot change a roster cell.
+    -- Keep the full invalidation path on transitions and first draw.
+    if not dirty and not s.grouped then
+        for unit in pairs(changes) do changes[unit]=nil end
+        return
+    end
     if not dirty and not next(changes) then return end
     local count=0
     local enabled=s.grouped and (s.cfg.groupCues or s.cfg.secureDispel) and (s.known.purify or s.known.cleanse)
